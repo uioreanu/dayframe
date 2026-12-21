@@ -1,6 +1,6 @@
 # Dayframe
 
-## Dayframe 3.10 · build 17
+## Dayframe 3.10.1 · build 18
 
 - Current and feels-like temperatures sit side by side. Tap the current weather icon or any of the taller daily forecast cards for temperature, feels-like, wind and humidity charts.
 - Both views keep driving and all configured public transport options visible. The mistaken S3 cycling option has been removed; [route removed] remains available. Change the stop, biking time or eligible walking bus lines in **Settings → Boarding stops and access times**. A hooked arrow marks a delay on a later transfer.
@@ -13,7 +13,7 @@ Extract this package on the PC that built 3.7. Open PowerShell in the extracted 
 powershell -NoProfile -ExecutionPolicy Bypass -File .\build-update-windows.ps1
 ```
 
-The script generates `Dayframe-3.10.apk` beside itself using the original local signing key and SDK. If those files were moved, pass `-PreviousWorkspace` followed by the path to the old workspace. Install the APK over the existing Dayframe app to retain its data and the saved TomTom key.
+The script generates `Dayframe-3.10.1.apk` beside itself using the original local signing key and SDK. If those files were moved, pass `-PreviousWorkspace` followed by the path to the old workspace. Install the APK over the existing Dayframe app to retain its data and the saved TomTom key.
 
 Open `Dayframe-3.9-preview.html` in a browser to try both layouts with sample data. The preview has no Android calendar access.
 
