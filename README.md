@@ -2,11 +2,11 @@
 
 **Weather, departures and your day on a tablet you already own.**
 
-## Dayframe 3.10 · build 17
+## Dayframe 3.10.1 · build 18
 
 Free for Android phones and tablets, with source under the MIT license. No ads or in-app purchases. Both Full and Numbers views adapt to phone portrait and tablet landscape. Phone controls have larger touch targets, the daily forecast scrolls horizontally, and journeys and traffic stack into readable rows. [route removed] remains; the mistaken S3 option is removed.
 
-[Download the phone and tablet APK](https://github.com/uioreanu/dayframe/releases/download/v3.10/Dayframe-3.10-public.apk). Install over an existing public version to retain settings. For the original private tablet installation, use [the legacy tablet update](https://github.com/uioreanu/dayframe/releases/download/v3.10/Dayframe-3.10.apk) instead, without uninstalling.
+[Download the phone and tablet APK](https://github.com/uioreanu/dayframe/releases/download/v3.10.1/Dayframe-3.10.1-public.apk). Install over an existing public version to retain settings. For the original private tablet installation, use [the legacy tablet update](https://github.com/uioreanu/dayframe/releases/download/v3.10.1/Dayframe-3.10.1.apk) instead, without uninstalling.
 
 The Google Play bundle, store screenshots, icon, feature graphic, privacy policy and listing copy are prepared. **Google Play is not live yet.** See [release preparation and remaining Console steps](docs/play-store-release.md).
 
@@ -40,7 +40,7 @@ Choose a weather location, commute destinations, boarding stops and an appearanc
 
 ## Install on an Android tablet
 
-1. Download **Dayframe-3.10-public.apk** from [Releases](https://github.com/uioreanu/dayframe/releases/latest).
+1. Download **Dayframe-3.10.1-public.apk** from [Releases](https://github.com/uioreanu/dayframe/releases/latest).
 2. Open it from your tablet’s file manager. If prompted, allow that file manager to install the APK.
 3. Set your weather location and tap **Connect calendar** if you want to show your own agenda.
 4. Enable **Keep screen on while open** for wall-display use. Reopen Dayframe after a reboot.

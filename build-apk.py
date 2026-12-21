@@ -27,6 +27,8 @@ def main():
     parser.add_argument("--jdk", type=Path, help="JDK folder, if the JDK is not already on PATH")
     parser.add_argument("--keystore", type=Path, help="Existing Dayframe signing key for an in-place update")
     parser.add_argument("--application-id", default="io.github.uioreanu.dayframe", help="Use de.dayframe.dashboard for the original tablet installation")
+    parser.add_argument("--version-code", type=int, default=18)
+    parser.add_argument("--version-name", default="3.10.1")
     parser.add_argument("--routing-key-file", type=Path, help="Optionally provision a private APK with a TomTom key")
     parser.add_argument("--output", type=Path, default=ROOT / "build" / "Dayframe-dev.apk")
     args = parser.parse_args()
@@ -75,8 +77,8 @@ def main():
         classes.mkdir()
         run(aapt, "compile", "--dir", MAIN / "res", "-o", resources)
         run(aapt, "link", "-o", unsigned, "-I", platform, "--manifest", manifest,
-            "--min-sdk-version", 23, "--target-sdk-version", 36, "--version-code", 17,
-            "--version-name", "3.10", "-A", assets, resources)
+            "--min-sdk-version", 23, "--target-sdk-version", 36, "--version-code", args.version_code,
+            "--version-name", args.version_name, "-A", assets, resources)
         java_files = sorted((MAIN / "java").rglob("*.java"))
         run(javac, "--release", 8, "-encoding", "UTF-8", "-classpath", platform, "-d", classes, *java_files)
         bytecode = work / "compiled-java.jar"
