@@ -24,7 +24,7 @@ Dayframe is free and open source under the MIT license. No ads or in-app purchas
 - Price: Free. Category suggestion: Weather. No ads, no in-app purchases, no app account/login.
 - Website: https://github.com/uioreanu/dayframe
 - Privacy policy: https://uioreanu.github.io/dayframe/privacy.html
-- Public support email: owner must supply before submission.
+- Public support email: uioreanu@gmail.com (saved in Play Console).
 - Upload `Dayframe-3.10.aab` to internal testing first. It is signed with the existing public-app key. Preserve that signing identity when configuring Play App Signing if the Play version must update existing GitHub public installs. The legacy tablet application ID and key are separate.
 - Complete identity/account verification, content rating and target-audience questionnaires accurately. Do not select an audience rating without answering the Console questionnaire.
 - Review Data safety for coordinates/address searches, optional calendar-time briefing data and third-party processing. Do not claim "no data collected" solely because the app has no analytics. Calendar titles remain local. Confirm applicable ephemeral-processing/service-provider exceptions against the actual deployment and Google's form.
