@@ -611,6 +611,11 @@
     byId("theme").focus();
   }
   window.dayframeCloseSettings = function () {
+    if (!byId("privacy-overlay").hidden) {
+      byId("privacy-overlay").hidden = true;
+      byId("open-privacy").focus();
+      return true;
+    }
     if (!byId("agenda-overlay").hidden) {
       byId("agenda-overlay").hidden = true;
       byId("open-agenda").focus();
@@ -701,6 +706,11 @@
   };
   applyLayout();
   byId("configure").onclick = openSettings;
+  byId("open-privacy").onclick = function () {
+    byId("privacy-overlay").hidden = false;
+    byId("close-privacy").focus();
+  };
+  byId("close-privacy").onclick = window.dayframeCloseSettings;
   byId("toggle-theme").onclick = function () {
     var now = new Date();
     settings.theme = usingTheme(now) === "night" ? "day" : "night";

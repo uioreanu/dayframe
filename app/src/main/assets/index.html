@@ -374,6 +374,44 @@ body[data-theme="ink"] .symbol,body[data-theme="ink"] .current-weather-icon{filt
   .wide-inputs{flex-wrap:wrap}
   .wide-inputs>div{flex:1 0 40%}
 }
+/* Phone layout keeps the two dashboards readable without tablet scaling. */
+@media(max-width:680px){
+  .shell{padding:10px 12px 16px}
+  .mast{flex-wrap:wrap;gap:6px}.mast .controls{margin-left:auto}
+  .mast button,.controls button,.layout-toggle,.theme-toggle{min-height:44px}
+  .location{display:flex;order:4;flex-basis:100%;margin:0;padding:4px 0}
+  .time-box{flex-wrap:wrap;gap:4px 12px}.date{margin:0}
+  .weather{padding:12px}.weather-content{display:block}
+  .weather-main{width:100%;flex-wrap:wrap;gap:12px;margin:12px 0}
+  .weather-reading .temperature,[data-layout="numbers"] .temperature{font-size:52px}
+  .weather-meta,[data-layout="numbers"] .weather-meta{font-size:16px;padding:0}
+  .weather-meta strong{font-size:18px}
+  .daily-forecast{margin-top:0;overflow-x:auto;padding-bottom:5px}
+  .daily-forecast .week{min-width:490px;gap:4px}
+  .daily-forecast .week-day,[data-layout="numbers"] .daily-forecast .week-day{min-width:62px;min-height:94px;font-size:15px}
+  .daily-forecast .week-day .symbol,[data-layout="numbers"] .day-values .symbol{font-size:27px}
+  [data-layout="numbers"] .day-values .day-range{font-size:17px}
+  .weather-status,[data-layout="numbers"] .weather-status{position:static;display:block;text-align:right;font-size:12px}
+  .hourly,.side,[data-layout="numbers"] .hourly,[data-layout="numbers"] .side{width:100%;margin-right:0}
+  .hourly{margin-bottom:12px}
+  .numeric-forecast td{font-size:clamp(28px,8vw,48px)}
+  .numeric-forecast tbody th{font-size:18px}.numeric-forecast thead th{font-size:16px}
+  [data-layout="numbers"] #commute-routes:not([hidden]){display:block}
+  [data-layout="numbers"] .route-group+.route-group{margin:12px 0 0;padding:10px 0 0;border-left:0;border-top:1px solid rgba(120,130,114,.34)}
+  .route-row,[data-layout="numbers"] .route-row{padding:8px 0;min-height:44px;font-size:17px}
+  [data-layout="full"] .route-row{display:block}
+  .drive-options{display:block}.drive-options li{white-space:normal;padding:6px 0;font-size:15px}
+  .drive-options li+li{border-left:0;padding-left:0}
+  .route-row strong{white-space:normal}
+  .route-result,[data-layout="numbers"] .route-result{flex-wrap:wrap;white-space:normal;font-size:16px}
+  .agenda{flex-wrap:wrap;gap:8px}.agenda .rows{flex-basis:100%;order:3}
+  .foot{display:block;line-height:1.5}.foot>div{margin-top:8px}
+  .overlay{padding:8px}.settings{max-height:calc(100vh - 16px);padding:16px}
+  .settings input:not([type="checkbox"]),.settings select{min-height:44px;font-size:16px}
+  .settings .link-button,.settings .save{min-height:44px}
+  .wide-inputs{display:block}.wide-inputs>div+div{margin-left:0}
+  .search-row{flex-wrap:wrap;gap:6px}.search-row button{margin-left:0}
+}
 </style>
 </head>
 <body>
@@ -439,7 +477,7 @@ body[data-theme="ink"] .symbol,body[data-theme="ink"] .current-weather-icon{filt
       </section>
     </div>
   </div>
-  <footer class="foot"><span id="status" role="status"></span><div>Weather by <a href="https://open-meteo.com/">Open-Meteo</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, rounded) · Transit by MVG</div></footer>
+  <footer class="foot"><span id="status" role="status"></span><div>Weather by <a href="https://open-meteo.com/">Open-Meteo</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, rounded) · Transit by MVG · <button class="link-button" id="open-privacy" type="button">Privacy</button></div></footer>
 </main>
 <div class="overlay" id="agenda-overlay" hidden>
   <section class="settings detail" aria-labelledby="agenda-detail-heading" role="dialog" aria-modal="true">
@@ -529,6 +567,17 @@ body[data-theme="ink"] .symbol,body[data-theme="ink"] .current-weather-icon{filt
     <div class="section-head"><h2 id="route-title">Journey</h2><button class="link-button" id="close-route" type="button">Close</button></div>
     <p id="route-summary"></p>
     <ol class="route-details-list" id="route-legs"></ol>
+  </section>
+</div>
+<div class="overlay" id="privacy-overlay" hidden>
+  <section class="settings detail" role="dialog" aria-modal="true" aria-labelledby="privacy-heading">
+    <div class="section-head"><h2 id="privacy-heading">Privacy</h2><button class="link-button" id="close-privacy" type="button">Close</button></div>
+    <p>Dayframe is a free, open-source app by Calin Uioreanu. No ads, analytics or account registration are built into the app.</p>
+    <p>Your settings, cached forecasts and calendar stay on your device. Calendar access is optional and read-only; event titles are not sent by Dayframe to external services.</p>
+    <p>Open-Meteo receives weather coordinates and place searches. MVG receives stop searches, configured addresses and journey coordinates. Optional TomTom routing sends home and work coordinates with the key you import; the key is encrypted on Android.</p>
+    <p>If you configure an optional briefing service, it receives weather, departure facts and the time of your next calendar event. The self-hosted service may send these facts to OpenAI. Calendar titles stay on the device. Your service operator controls its logs and retention.</p>
+    <p>Remove your TomTom key in Settings. Clear app storage or uninstall to delete local data; this also removes settings. Revoke calendar access in Android Settings. External providers have their own privacy policies and may log network requests.</p>
+    <p>Policy updated 21 December 2026. Details, provider links and privacy contact: <a href="https://uioreanu.github.io/dayframe/privacy.html">Dayframe privacy policy</a>.</p>
   </section>
 </div>
 <!-- DAYFRAME_PREVIEW -->

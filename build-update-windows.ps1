@@ -11,7 +11,7 @@ $sdk = Join-Path $PreviousWorkspace 'work\dayframe-sdk'
 $platform = Get-ChildItem (Join-Path $sdk 'platform') -Filter android.jar -File -Recurse | Select-Object -First 1
 $tools = Get-ChildItem (Join-Path $sdk 'tools') -Filter aapt2.exe -File -Recurse | Select-Object -First 1
 if (!$platform -or !$tools) { throw 'Android SDK Platform and Build Tools are required in the previous workspace.' }
-$outputPath = Join-Path $PSScriptRoot 'Dayframe-3.9.1.apk'
+$outputPath = Join-Path $PSScriptRoot 'Dayframe-3.10.apk'
 $script = Join-Path $PSScriptRoot 'build-apk.py'
 $buildArgs = @($script, '--platform', $platform.Directory.FullName, '--tools', $tools.Directory.FullName, '--application-id', 'de.dayframe.dashboard', '--keystore', $key, '--output', $outputPath)
 $previousJdk = 'C:\Program Files\Java\jdk-26.0.2'

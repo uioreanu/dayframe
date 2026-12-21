@@ -75,8 +75,8 @@ def main():
         classes.mkdir()
         run(aapt, "compile", "--dir", MAIN / "res", "-o", resources)
         run(aapt, "link", "-o", unsigned, "-I", platform, "--manifest", manifest,
-            "--min-sdk-version", 23, "--target-sdk-version", 36, "--version-code", 16,
-            "--version-name", "3.9.1", "-A", assets, resources)
+            "--min-sdk-version", 23, "--target-sdk-version", 36, "--version-code", 17,
+            "--version-name", "3.10", "-A", assets, resources)
         java_files = sorted((MAIN / "java").rglob("*.java"))
         run(javac, "--release", 8, "-encoding", "UTF-8", "-classpath", platform, "-d", classes, *java_files)
         bytecode = work / "compiled-java.jar"

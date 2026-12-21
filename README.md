@@ -2,15 +2,19 @@
 
 **Weather, departures and your day on a tablet you already own.**
 
-## Dayframe 3.9.1 · build 16
+## Dayframe 3.10 · build 17
 
-Updated from the tablet's 3.9 source. Both Full and Numbers views show driving and configured public transport options. The mistaken S3 cycling option has been removed; [route removed] remains, alongside walking bus routes and [route removed]. Forecast cards open hourly weather details, and transfer delays are marked in journey results.
+Free for Android phones and tablets, with source under the MIT license. No ads or in-app purchases. Both Full and Numbers views adapt to phone portrait and tablet landscape. Phone controls have larger touch targets, the daily forecast scrolls horizontally, and journeys and traffic stack into readable rows. [route removed] remains; the mistaken S3 option is removed.
 
-The Android app now supports live Munich-area transit through the unofficial MVG endpoint and optional TomTom driving routes. Import your own TomTom Routing API key in Settings; Android encrypts it locally. MVG receives configured addresses and journey coordinates; TomTom receives home and work coordinates for driving requests. The browser demo starts with sample data. Review provider terms before distributing a service using these APIs.
+[Download the phone and tablet APK](https://github.com/uioreanu/dayframe/releases/download/v3.10/Dayframe-3.10-public.apk). Install over an existing public version to retain settings. For the original private tablet installation, use [the legacy tablet update](https://github.com/uioreanu/dayframe/releases/download/v3.10/Dayframe-3.10.apk) instead, without uninstalling.
 
-The source is current; the older public APK linked below remains available until a separately signed public release is prepared. The tablet update is `Dayframe-3.9.1.apk`, built with the original tablet identity and signing key. Install over the existing tablet app to retain settings. See [tablet build and deployment instructions](docs/tablet-build.md).
+The Google Play bundle, store screenshots, icon, feature graphic, privacy policy and listing copy are prepared. **Google Play is not live yet.** See [release preparation and remaining Console steps](docs/play-store-release.md).
 
-Public builds retain `io.github.uioreanu.dayframe`. The tablet script explicitly uses `de.dayframe.dashboard`; for Android Studio tablet builds pass `-PdayframeApplicationId=de.dayframe.dashboard`. Never change the installed app's ID or signing key during an update. Signing files and TomTom credentials stay outside Git. Set `DAYFRAME_KEY_PASSWORD` for a password-protected release keystore; the legacy tablet key uses its existing development password.
+Android supports live Munich-area transit through the unofficial MVG endpoint and optional TomTom driving routes. Import your own Routing API key in Settings; Android encrypts it locally. MVG receives configured addresses and journey coordinates; TomTom receives home and work coordinates. The browser demo uses example data. Optional third-party services have their own usage terms and possible charges. See the [privacy policy](https://uioreanu.github.io/dayframe/privacy.html).
+
+Public builds retain `io.github.uioreanu.dayframe`. The legacy tablet script uses `de.dayframe.dashboard`; for Android Studio tablet builds pass `-PdayframeApplicationId=de.dayframe.dashboard`. Keep the matching signing identity for updates. Signing files and provider credentials stay outside Git. Set `DAYFRAME_KEY_PASSWORD` for your private public-release keystore. See [tablet build instructions](docs/tablet-build.md).
+
+![Dayframe on a phone](docs/store-assets/phone-full.png)
 
 Dayframe turns an Android tablet into a dashboard you can read across the room. It was designed around a 2016 Galaxy Tab A and works with Android 6.0 and newer. Leave the app open on a stand, let it dim at night, and switch to Numbers view when you want the forecast at a glance.
 
@@ -30,13 +34,13 @@ Tap **Numbers** beside the city to switch to large type. Read the temperature an
 
 ## Settings
 
-Choose a weather location and an appearance. **Auto** switches at sunrise and sunset, **Day** and **Night** let you choose manually, and **E-ink** uses high-contrast black and white. You can show or hide the agenda, switch between sample journeys and the sample stop board, or try a sample forecast and calendar.
+Choose a weather location, commute destinations, boarding stops and an appearance. **Auto** switches at sunrise and sunset, **Day** and **Night** let you choose manually, and **E-ink** uses high-contrast black and white. You can show or hide the agenda, switch between sample journeys and the sample stop board, or try a sample forecast and calendar.
 
 ![Dayframe Settings showing appearance, weather location, sample transit, agenda and screen options](docs/screenshots/settings.png)
 
 ## Install on an Android tablet
 
-1. Download **Dayframe-3.6-public.apk** from [Releases](https://github.com/uioreanu/dayframe/releases/latest).
+1. Download **Dayframe-3.10-public.apk** from [Releases](https://github.com/uioreanu/dayframe/releases/latest).
 2. Open it from your tablet’s file manager. If prompted, allow that file manager to install the APK.
 3. Set your weather location and tap **Connect calendar** if you want to show your own agenda.
 4. Enable **Keep screen on while open** for wall-display use. Reopen Dayframe after a reboot.

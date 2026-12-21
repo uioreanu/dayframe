@@ -75,7 +75,22 @@ public final class MainActivity extends Activity {
         webView.getSettings().setAllowContentAccess(false);
         webView.addJavascriptInterface(new DashboardBridge(), "DayframeAndroid");
         webView.setWebViewClient(new DashboardClient());
+        // Keep controls clear of phone cutouts, gesture navigation and the keyboard.
+        webView.setOnApplyWindowInsetsListener((view, insets) -> {
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets safe = insets.getInsets(
+                    android.view.WindowInsets.Type.systemBars()
+                    | android.view.WindowInsets.Type.displayCutout()
+                    | android.view.WindowInsets.Type.ime());
+                view.setPadding(safe.left, safe.top, safe.right, safe.bottom);
+            } else {
+                view.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
+                    insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+            }
+            return insets;
+        });
         setContentView(webView);
+        webView.requestApplyInsets();
         webView.loadUrl(HOME);
     }
 
