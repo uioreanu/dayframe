@@ -4,7 +4,8 @@
   var metrics = [
     { key: "temperature_2m", label: "Temperature", unit: "°", day: "#327a65", night: "#84ccb2" },
     { key: "apparent_temperature", label: "Feels like", unit: "°", day: "#9b5b21", night: "#efb37d" },
-    { key: "relative_humidity_2m", label: "Humidity", unit: "%", day: "#356980", night: "#8fc7e2" }
+    { key: "relative_humidity_2m", label: "Humidity", unit: "%", day: "#356980", night: "#8fc7e2" },
+    { key: "wind_speed_10m", label: "Wind", unit: " km/h", day: "#665493", night: "#c5b6ed" }
   ];
 
   function pad(number) { return ("0" + number).slice(-2); }
@@ -19,13 +20,13 @@
     return typeof weather.utc_offset_seconds === "number" ? weather.utc_offset_seconds : -now.getTimezoneOffset() * 60;
   }
   function condition(code) {
-    if (code === 0 || code === 1) return ["Sunny", "☀︎", "sun"];
-    if (code === 2) return ["Partly cloudy", "⛅︎", "cloud"];
-    if (code === 3) return ["Overcast", "☁︎", "cloud"];
-    if (code === 45 || code === 48) return ["Fog", "≋", "fog"];
-    if ((code >= 71 && code <= 77) || code === 85 || code === 86) return ["Snow", "❄︎", "snow"];
-    if (code >= 95) return ["Thunderstorms", "ϟ", "storm"];
-    if (code >= 51 && code <= 82) return ["Rain or showers", "☂︎", "rain"];
+    if (code === 0 || code === 1) return ["Sunny", "☀️", "sun"];
+    if (code === 2) return ["Partly cloudy", "🌤️", "cloud"];
+    if (code === 3) return ["Overcast", "☁️", "cloud"];
+    if (code === 45 || code === 48) return ["Fog", "🌫️", "fog"];
+    if ((code >= 71 && code <= 77) || code === 85 || code === 86) return ["Snow", "🌨️", "snow"];
+    if (code >= 95) return ["Thunderstorms", "⛈️", "storm"];
+    if (code >= 51 && code <= 82) return ["Rain or showers", "🌧️", "rain"];
     return ["Conditions unavailable", "—", "cloud"];
   }
   function value(data, key, index) { return data[key] ? data[key][index] : null; }
@@ -35,7 +36,8 @@
       return {
         time: time, temperature_2m: value(data, "temperature_2m", index),
         apparent_temperature: value(data, "apparent_temperature", index),
-        relative_humidity_2m: value(data, "relative_humidity_2m", index)
+        relative_humidity_2m: value(data, "relative_humidity_2m", index),
+        wind_speed_10m: value(data, "wind_speed_10m", index)
       };
     }).filter(function (point) { return predicate(point.time); });
   }
@@ -50,7 +52,7 @@
     var high = Math.ceil(Math.max.apply(null, values) / 5) * 5;
     return [low, Math.max(low + 5, high)];
   }
-  function draw(canvas, points, metric, scale, offset, theme, dashboard) {
+  function draw(canvas, points, metric, scale, offset, theme, dashboard, showTime) {
     var width = canvas.clientWidth;
     var height = canvas.clientHeight;
     if (!width || !height) return;
@@ -66,7 +68,7 @@
     var end = width - (dashboard ? 22 : 18);
     var column = (end - start) / Math.max(1, points.length);
     var top = dashboard ? 17 : 14;
-    var bottom = height - (dashboard ? 17 : 19);
+    var bottom = height - (dashboard && !showTime ? 7 : 19);
     var toY = function (amount) {
       return bottom - (bottom - top) * (amount - scale[0]) / (scale[1] - scale[0]);
     };
@@ -98,7 +100,7 @@
           context.fillText(format(amount, metric.unit), middle, dashboard ? top - 4 : labelY);
         }
       }
-      if (labelled) {
+      if (labelled && (!dashboard || showTime)) {
         context.fillStyle = title;
         context.fillText(getTime(point.time, offset), middle, height - 2);
       }
@@ -106,8 +108,8 @@
   }
   function charts(container, points, offset) {
     var theme = document.body.getAttribute("data-theme");
-    var numbersOnly = document.body.getAttribute("data-layout") === "numbers";
-    var key = JSON.stringify([points, offset, theme, numbersOnly]);
+    var dashboard = container.id === "hourly-charts";
+    var key = JSON.stringify([points, offset, theme]);
     var size = function () { return container.clientWidth + "x" + container.clientHeight; };
     if (key === container.chartKey && size() === container.chartSize) return;
     container.chartKey = key;
@@ -118,7 +120,7 @@
       return;
     }
     var sharedScale = temperatureScale(points);
-    var shownMetrics = numbersOnly ? metrics.slice(0, 2) : metrics;
+    var shownMetrics = dashboard ? metrics.slice(0, 3) : metrics;
     var canvases = shownMetrics.map(function (metric) {
       var group = document.createElement("div");
       group.className = "chart-group";
@@ -131,7 +133,6 @@
         format(Math.max.apply(null, numbers), metric.unit) : "Unavailable";
       heading.appendChild(range);
       group.appendChild(heading);
-      if (numbersOnly) { container.appendChild(group); return null; }
       var canvas = document.createElement("canvas");
       canvas.className = "chart";
       canvas.setAttribute("role", "img");
@@ -145,7 +146,13 @@
     canvases.forEach(function (canvas, index) {
       if (!canvas) return;
       var metric = shownMetrics[index];
-      draw(canvas, points, metric, metric.unit === "%" ? [0, 100] : sharedScale, offset, theme, container.id === "hourly-charts");
+      var scale = sharedScale;
+      if (metric.unit === "%") scale = [0, 100];
+      if (metric.key === "wind_speed_10m") {
+        var wind = points.map(function (point) { return point.wind_speed_10m; }).filter(Number.isFinite);
+        scale = [0, Math.max(10, Math.ceil(Math.max.apply(null, wind) / 10) * 10)];
+      }
+      draw(canvas, points, metric, scale, offset, theme, dashboard, index === canvases.length - 1);
     });
     container.chartSize = size();
   }
@@ -175,6 +182,13 @@
       var label = document.createElement("th");
       label.setAttribute("scope", "row");
       label.textContent = reading.horizon + "h";
+      if (reading.point) {
+        var time = document.createElement("small");
+        time.style.display = "block";
+        time.style.fontSize = "12px";
+        time.textContent = getTime(reading.point.time, offset);
+        label.appendChild(time);
+      }
       row.appendChild(label);
       metrics.slice(0, 2).forEach(function (metric) {
         var cell = document.createElement("td");
@@ -221,14 +235,14 @@
     centers.forEach(function (x, index) {
       var degrees = highs[index];
       if (!Number.isFinite(degrees)) { connected = false; return; }
-      var y = height / 2 - (degrees - middle) / range * height * .63;
+      var y = height / 2 - (degrees - middle) / range * height * .60;
       if (connected) context.lineTo(x, y); else context.moveTo(x, y);
       connected = true;
     });
-    context.strokeStyle = theme === "night" ? "#152a28" : "#f2faf7";
-    context.lineWidth = 9;
+    context.strokeStyle = theme === "night" ? "#061c18" : theme === "ink" ? "#fff" : "#1d544b";
+    context.lineWidth = 8;
     context.stroke();
-    context.strokeStyle = theme === "night" ? "#9de8d6" : theme === "ink" ? "#272727" : "#14756d";
+    context.strokeStyle = theme === "ink" ? "#202020" : "#fff";
     context.lineWidth = 5;
     context.stroke();
   }
@@ -263,7 +277,9 @@
       return localDay(time, offset) === localDay(day, offset);
     }), offset);
   }
-  function openDetail(index) {
+  var detailTrigger = null;
+  function openDetail(index, trigger) {
+    detailTrigger = trigger;
     detailIndex = index;
     detailDay = weatherData.daily.time[index];
     var overlay = byId("forecast-overlay");
@@ -278,10 +294,13 @@
     detailIndex = -1;
     detailDay = null;
     byId("forecast-overlay").hidden = true;
-    if (button) button.focus();
+    if (detailTrigger) detailTrigger.focus();
+    else if (button) button.focus();
+    detailTrigger = null;
     return true;
   }
   byId("close-forecast").onclick = closeDetail;
+  byId("current-weather-icon").onclick = function () { if (weatherData && weatherData.daily) openDetail(0, this); };
 
   window.dayframeWeather = {
     redrawTrend: function () {
@@ -295,11 +314,14 @@
       var daily = weather && weather.daily;
       var offset = weather ? offsetOf(weather, now) : 0;
       byId("temperature").textContent = format(current && current.temperature_2m, "°");
-      byId("conditions").textContent = !current ? "Weather unavailable" :
-        current.weather_code <= 1 && current.is_day === 0 ? "Clear skies" : condition(current.weather_code)[0];
       byId("feels-now").textContent = format(current && current.apparent_temperature, "°");
-      byId("humidity-now").textContent = current ? "Humidity " + format(current.relative_humidity_2m, "%") : "";
-      byId("wind-now").textContent = current ? "Wind " + format(current.wind_speed_10m, " km/h") : "";
+      var currentIcon = byId("current-weather-icon");
+      var reading = condition(current && current.weather_code);
+      var clearNight = current && current.weather_code <= 1 && current.is_day === 0;
+      currentIcon.textContent = clearNight ? "🌙" : reading[1];
+      currentIcon.setAttribute("aria-label", (clearNight ? "Clear skies" : reading[0]) + " · Show today’s weather charts");
+      currentIcon.title = clearNight ? "Clear skies" : reading[0];
+      currentIcon.disabled = !(daily && daily.time.length);
       var todayCode = daily ? value(daily, "weather_code", 0) : null;
       var scene = condition(todayCode)[2];
       var futureCode = todayCode;
@@ -330,7 +352,9 @@
           symbol.className = "symbol";
           symbol.setAttribute("aria-hidden", "true");
           symbol.textContent = forecast[1];
-          button.appendChild(symbol);
+          var readings = document.createElement("span");
+          readings.className = "day-values";
+          readings.appendChild(symbol);
           var temperatures = document.createElement("span");
           temperatures.className = "day-range";
           var high = format(value(daily, "temperature_2m_max", index), "°");
@@ -340,18 +364,20 @@
           min.className = "low";
           min.textContent = low;
           temperatures.appendChild(min);
-          button.appendChild(temperatures);
+          readings.appendChild(temperatures);
+          button.appendChild(readings);
           button.setAttribute("aria-label", day.textContent + ", " + forecast[0] + ", high " + high + ", low " + low + ". Show details");
-          button.onclick = function () { openDetail(index); };
+          button.onclick = function () { openDetail(index, this); };
           week.appendChild(button);
         });
       }
       var numbersOnly = document.body.getAttribute("data-layout") === "numbers";
       byId("numeric-forecast").hidden = !numbersOnly;
       byId("hourly-charts").hidden = numbersOnly;
+      byId("week-trend").hidden = !daily;
+      drawWeeklyTrend(week, daily ? (daily.temperature_2m_max || []).slice(0, 7) : []);
       if (numbersOnly) {
         renderNumericForecast(weather, now, offset);
-        drawWeeklyTrend(week, daily ? (daily.temperature_2m_max || []).slice(0, 7) : []);
       } else {
         var start = Math.floor((+now / 1000 + offset) / 3600) * 3600 - offset;
         var points = weather ? dayPoints(weather, function (time) { return time >= start; }).slice(0, 24) : [];

@@ -9,6 +9,9 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.CalendarContract.Instances;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
+import android.util.Base64;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
@@ -29,6 +32,8 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
+import java.security.KeyStore;
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.Collections;
@@ -37,11 +42,17 @@ import java.util.TimeZone;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
 
 public final class MainActivity extends Activity {
     private static final String APP_HOST = "dayframe.invalid";
     private static final String HOME = "https://" + APP_HOST + "/index.html";
     private static final int CALENDAR_PERMISSION = 1;
+    private static final int ROUTING_KEY_IMPORT = 2;
+    private static final String ROUTING_KEY_ALIAS = "dayframe.routing";
     private static final int MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
     private final ExecutorService calendarExecutor = Executors.newSingleThreadExecutor();
     private final AtomicBoolean calendarLoading = new AtomicBoolean();
@@ -51,6 +62,7 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         openDashboard();
         immersive();
+        seedRoutingKey();
     }
 
     @SuppressWarnings("SetJavaScriptEnabled")
@@ -114,7 +126,132 @@ public final class MainActivity extends Activity {
         if (webView != null) webView.evaluateJavascript(javascript, null);
     }
 
+    private void reportRoutingKey(String message, boolean changed) {
+        script("window.dayframeRoutingKeyChanged && window.dayframeRoutingKeyChanged("
+            + JSONObject.quote(message) + "," + changed + ")");
+    }
+
+    private boolean hasRoutingKey() {
+        return getSharedPreferences("routing", MODE_PRIVATE).contains("ciphertext");
+    }
+
+    private void seedRoutingKey() {
+        android.content.SharedPreferences prefs = getSharedPreferences("routing", MODE_PRIVATE);
+        if (hasRoutingKey() || prefs.getBoolean("seedHandled", false)) return;
+        calendarExecutor.execute(() -> {
+            try (InputStream input = getAssets().open("routing-seed.txt")) {
+                byte[] bytes = new byte[101];
+                int length = 0;
+                while (length < bytes.length) {
+                    int count = input.read(bytes, length, bytes.length - length);
+                    if (count < 0) break;
+                    length += count;
+                }
+                String key = new String(bytes, 0, length, StandardCharsets.UTF_8);
+                if (key.matches("[A-Za-z0-9._~-]{8,100}") && !hasRoutingKey() && !prefs.getBoolean("seedHandled", false)) {
+                    saveRoutingKey(key);
+                    runOnUiThread(() -> reportRoutingKey("TomTom key configured.", true));
+                }
+            } catch (IOException | GeneralSecurityException | RuntimeException ignored) {
+                // The standard build has no seed; the file importer remains available.
+            }
+        });
+    }
+
+    private SecretKey routingStorageKey(boolean create) throws GeneralSecurityException, IOException {
+        KeyStore store = KeyStore.getInstance("AndroidKeyStore");
+        store.load(null);
+        SecretKey existing = (SecretKey) store.getKey(ROUTING_KEY_ALIAS, null);
+        if (existing != null || !create) return existing;
+        KeyGenerator generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
+        generator.init(new KeyGenParameterSpec.Builder(ROUTING_KEY_ALIAS,
+            KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .build());
+        return generator.generateKey();
+    }
+
+    private void saveRoutingKey(String key) throws GeneralSecurityException, IOException {
+        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(Cipher.ENCRYPT_MODE, routingStorageKey(true));
+        byte[] ciphertext = cipher.doFinal(key.getBytes(StandardCharsets.UTF_8));
+        boolean saved = getSharedPreferences("routing", MODE_PRIVATE).edit()
+            .putString("iv", Base64.encodeToString(cipher.getIV(), Base64.NO_WRAP))
+            .putString("ciphertext", Base64.encodeToString(ciphertext, Base64.NO_WRAP))
+            .putBoolean("seedHandled", true).commit();
+        if (!saved) throw new IOException("Routing credential was not saved");
+    }
+
+    private String routingKey() throws GeneralSecurityException, IOException {
+        android.content.SharedPreferences prefs = getSharedPreferences("routing", MODE_PRIVATE);
+        String ciphertext = prefs.getString("ciphertext", null);
+        String iv = prefs.getString("iv", null);
+        if (ciphertext == null || iv == null) return null;
+        SecretKey storedKey = routingStorageKey(false);
+        if (storedKey == null) return null;
+        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(Cipher.DECRYPT_MODE, storedKey, new GCMParameterSpec(128, Base64.decode(iv, Base64.DEFAULT)));
+        return new String(cipher.doFinal(Base64.decode(ciphertext, Base64.DEFAULT)), StandardCharsets.UTF_8);
+    }
+
+    @SuppressWarnings("deprecation")
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent result) {
+        super.onActivityResult(requestCode, resultCode, result);
+        if (requestCode != ROUTING_KEY_IMPORT || resultCode != RESULT_OK || result == null || result.getData() == null) return;
+        Uri document = result.getData();
+        calendarExecutor.execute(() -> {
+            try (InputStream input = getContentResolver().openInputStream(document)) {
+                if (input == null) throw new IOException("Key file could not be opened");
+                ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+                byte[] chunk = new byte[128];
+                int count;
+                while ((count = input.read(chunk)) != -1) {
+                    if (bytes.size() + count > 512) {
+                        runOnUiThread(() -> reportRoutingKey("Use a text file containing only the TomTom key.", false));
+                        return;
+                    }
+                    bytes.write(chunk, 0, count);
+                }
+                String key = new String(bytes.toByteArray(), StandardCharsets.UTF_8).replaceFirst("^\ufeff", "").trim();
+                if (!key.matches("[A-Za-z0-9._~-]{8,100}")) {
+                    runOnUiThread(() -> reportRoutingKey("Use a text file containing only the TomTom key.", false));
+                    return;
+                }
+                saveRoutingKey(key);
+                runOnUiThread(() -> reportRoutingKey("Key imported. You can delete the text file.", true));
+            } catch (IOException | GeneralSecurityException | RuntimeException error) {
+                runOnUiThread(() -> reportRoutingKey("The key could not be imported. Check the file and try again.", false));
+            }
+        });
+    }
+
     private final class DashboardBridge {
+        @JavascriptInterface public boolean routingKeyConfigured() {
+            return hasRoutingKey();
+        }
+
+        @SuppressWarnings("deprecation")
+        @JavascriptInterface public void importRoutingKey() {
+            runOnUiThread(() -> {
+                Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                picker.addCategory(Intent.CATEGORY_OPENABLE);
+                picker.setType("text/plain");
+                try { startActivityForResult(picker, ROUTING_KEY_IMPORT); }
+                catch (android.content.ActivityNotFoundException error) {
+                    reportRoutingKey("The Android file picker is unavailable.", false);
+                }
+            });
+        }
+
+        @JavascriptInterface public void removeRoutingKey() {
+            runOnUiThread(() -> {
+                getSharedPreferences("routing", MODE_PRIVATE).edit()
+                    .remove("iv").remove("ciphertext").putBoolean("seedHandled", true).apply();
+                reportRoutingKey("TomTom key removed.", true);
+            });
+        }
+
         @JavascriptInterface public void display(boolean awake, int brightness) {
             runOnUiThread(() -> {
                 if (awake) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -269,6 +406,7 @@ public final class MainActivity extends Activity {
                     return failure(500, "Asset unavailable");
                 }
             }
+            if ("/data/drive".equals(path) && !request.isForMainFrame()) return drive(uri);
             String upstream = upstream(path);
             if (upstream == null || uri.getEncodedQuery() == null) return failure(404, "Not found");
             return fetch(upstream + "?" + uri.getEncodedQuery());
@@ -284,9 +422,30 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private WebResourceResponse drive(Uri uri) {
+        String start = uri.getQueryParameter("start");
+        String end = uri.getQueryParameter("end");
+        String point = "-?\\d{1,3}(?:\\.\\d+)?,-?\\d{1,3}(?:\\.\\d+)?";
+        if (start == null || end == null || !start.matches(point) || !end.matches(point)) {
+            return failure(400, "Invalid coordinates");
+        }
+        try {
+            String key = routingKey();
+            if (key == null) return failure(401, "Import a TomTom key");
+            return fetch("https://api.tomtom.com/routing/1/calculateRoute/" + start + ":" + end
+                + "/json?traffic=true&travelMode=car&routeType=fastest&maxAlternatives=1&routeRepresentation=summaryOnly&key=" + key);
+        } catch (IOException | GeneralSecurityException | RuntimeException error) {
+            return failure(401, "Reimport the TomTom key");
+        }
+    }
+
     private static String upstream(String path) {
         if ("/data/forecast".equals(path)) return "https://api.open-meteo.com/v1/forecast";
         if ("/data/places".equals(path)) return "https://geocoding-api.open-meteo.com/v1/search";
+        if ("/data/stops".equals(path)) return "https://www.mvg.de/api/bgw-pt/v3/locations";
+        if ("/data/nearby".equals(path)) return "https://www.mvg.de/api/bgw-pt/v3/stations/nearby";
+        if ("/data/departures".equals(path)) return "https://www.mvg.de/api/bgw-pt/v3/departures";
+        if ("/data/routes".equals(path)) return "https://www.mvg.de/api/bgw-pt/v3/routes";
         return null;
     }
 

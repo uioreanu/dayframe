@@ -9,7 +9,7 @@
 *{box-sizing:border-box}
 html{font-family:Roboto,"Segoe UI",Arial,sans-serif;background:#f3f1e7}
 body{margin:0;color:#173c35;background:#f3f1e7}
-body[data-theme="night"]{color:#f5f7f5;background:#0f1716}
+body[data-theme="night"]{color:#fff;background:#080e10}
 body[data-theme="ink"]{color:#000;background:#fff}
 button,input,select{font:inherit}
 button,select{cursor:pointer}
@@ -72,6 +72,7 @@ button:focus,input:focus,select:focus,a:focus{outline:2px solid currentColor;out
 .week-trend{display:none;position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none}
 .week{padding-top:7px}
 .week-day{color:inherit;background:rgba(255,255,255,.47);border:1px solid rgba(105,119,107,.31);border-radius:7px;flex-direction:column;justify-content:center;flex:1;min-width:0;min-height:84px;margin:1px 0 0 4px;padding:2px;font-size:19px;line-height:1.06;white-space:nowrap}
+.day-values{display:flex;flex-direction:column;align-items:center}
 .week-day .symbol{font-family:"Segoe UI Symbol",Arial,sans-serif;color:#714115;font-size:37px;line-height:1}
 .week-day .day-range{font-size:22px;font-weight:750}
 .week-day .low{opacity:.84;margin-left:4px}
@@ -101,6 +102,8 @@ button:focus,input:focus,select:focus,a:focus{outline:2px solid currentColor;out
 .route-result{text-align:right;margin-left:6px;flex:0 0 auto;font-size:15px;white-space:nowrap}
 .route-delay{color:#8e2f21;font-weight:800}
 .route-settings label{margin-top:7px}
+.commute-destinations{border:1px solid #788272;border-radius:8px;margin:12px 0;padding:4px 10px 10px;min-width:0}
+.commute-destinations legend{font-weight:750}
 .route-details-list{margin:8px 0 0;padding-left:23px}
 .route-details-list li{padding:5px 0;font-size:17px}
 .drive-board{padding:5px 0;border-bottom:1px solid rgba(120,130,114,.34)}
@@ -118,15 +121,15 @@ button:focus,input:focus,select:focus,a:focus{outline:2px solid currentColor;out
 .foot{font-size:10px;line-height:1.3;margin-top:5px}
 .foot a{color:inherit}.foot span{margin-right:8px}
 .offline{font-weight:700}
-body[data-theme="night"] .card,body[data-theme="night"] .weather{color:#f5f7f5;background:#1b2826;border-color:#3e504b}
-body[data-theme="night"] .temperature{color:#f5f7f5}
-body[data-theme="night"] .weather-art{opacity:.39;filter:brightness(.65) blur(1px)}
+body[data-theme="night"] .card,body[data-theme="night"] .weather{color:#fff;background:#101a1c;border-color:#425354}
+body[data-theme="night"] .temperature{color:#fff}
+body[data-theme="night"] .weather-art{opacity:.25;filter:brightness(.46) blur(1px)}
 body[data-theme="night"] .hourly .weather-art{opacity:.13;filter:grayscale(1) blur(4px)}
-body[data-theme="night"] .week-day{background:rgba(13,23,20,.62)}
+body[data-theme="night"] .week-day{background:rgba(8,15,17,.83)}
 body[data-theme="night"] .week-day .symbol{color:#ffd691}
-body[data-theme="night"] .settings{background:#1b2826;color:#f5f7f5}
-body[data-theme="night"] .settings input:not([type="checkbox"]),body[data-theme="night"] .settings select{background:#111c19;color:#f5f7f5}
-body[data-theme="night"] .exception,body[data-theme="night"] .route-delay{color:#ffb598}
+body[data-theme="night"] .settings{background:#1b2826;color:#fff}
+body[data-theme="night"] .settings input:not([type="checkbox"]),body[data-theme="night"] .settings select{background:#111c19;color:#fff}
+body[data-theme="night"] .exception,body[data-theme="night"] .route-delay{color:#ff9d98}
 body[data-theme="night"] .location-dot{background:#bbdda0}
 body[data-theme="night"] .brand-mark{background:#b4d7ca;box-shadow:inset -7px -4px 0 #1b2826}
 body[data-theme="ink"] .brand-mark,body[data-theme="ink"] .location-dot{background:#000}
@@ -180,30 +183,53 @@ body[data-theme="ink"] .route-delay{color:#000}
   .agenda{margin-top:6px}
 }
 @media(max-width:430px){.brand{font-size:19px}.brand-mark{width:18px;height:18px}.location{display:none}.foot{align-items:flex-start}.controls button{padding:5px 7px}.date{font-size:18px}.week-day{font-size:13px}.week-day .low{margin-left:2px}.week-day .day-range{font-size:15px}.route-row{font-size:14px}.route-result{font-size:13px}}
-[data-layout="numbers"] .weather-art,[data-layout="numbers"] .symbol,[data-layout="numbers"] .brief,[data-layout="numbers"] .chart{display:none}
+[data-layout="numbers"] .weather-art,[data-layout="numbers"] .brief,[data-layout="numbers"] .chart{display:none}
 body[data-layout="numbers"]:not([data-theme="ink"]) #numbers-art{display:block;position:fixed;opacity:1;filter:none}
-body[data-layout="numbers"][data-theme="night"] #numbers-art{filter:brightness(.88) contrast(1.12)}
+body[data-layout="numbers"][data-theme="night"] #numbers-art{filter:brightness(.43) contrast(1.08)}
 [data-layout="numbers"] .shell{position:relative}
 [data-layout="numbers"] .mast,[data-layout="numbers"] .hero,[data-layout="numbers"] .foot{background:rgba(255,253,246,.58);border-radius:8px;padding-left:7px;padding-right:7px}
 [data-layout="numbers"] .weather,[data-layout="numbers"] .card{background:rgba(255,253,246,.56)}
 body[data-layout="numbers"][data-theme="night"] .mast,body[data-layout="numbers"][data-theme="night"] .hero,
-body[data-layout="numbers"][data-theme="night"] .foot{background:rgba(15,23,22,.42)}
-body[data-layout="numbers"][data-theme="night"] .weather,body[data-layout="numbers"][data-theme="night"] .card{background:rgba(13,25,24,.51)}
+body[data-layout="numbers"][data-theme="night"] .foot{background:rgba(8,15,17,.80)}
+body[data-layout="numbers"][data-theme="night"] .weather,body[data-layout="numbers"][data-theme="night"] .card{background:rgba(8,15,17,.86)}
 body[data-layout="numbers"][data-theme="night"] .shell{text-shadow:0 1px 3px #08130f}
-[data-layout="numbers"] .hero{padding-top:2px;padding-bottom:3px}
+[data-layout="numbers"] .hero{padding-top:1px;padding-bottom:2px}
+[data-layout="numbers"] .weather{padding-top:3px;padding-bottom:4px;margin-bottom:5px}
+[data-layout="numbers"] .card{padding-top:5px;padding-bottom:5px}
+[data-layout="numbers"] .agenda{margin-top:5px}
+[data-layout="numbers"] .numeric-forecast thead th{padding:3px 0 4px}
+[data-layout="numbers"] .numeric-forecast td{padding:1px 0;line-height:.92}
+[data-layout="numbers"] .drive-board{padding:3px 0}
+[data-layout="numbers"] .drive-options .route-delay{font-size:14px}
+.week-day{position:relative}
+.route-result .route-delay{margin-left:6px;white-space:nowrap}
+[data-layout="numbers"] .route-result .route-delay{margin-left:5px}
+@media(min-width:850px){
+  [data-layout="numbers"] .weather{overflow:visible}
+  [data-layout="numbers"] .weather-main{flex-basis:42%}
+  [data-layout="numbers"] .daily-forecast{margin-top:-45px}
+  [data-layout="numbers"] .week{height:100%;padding-top:6px}
+  [data-layout="numbers"] .week-day{justify-content:flex-end;padding-bottom:4px}
+  [data-layout="numbers"] .weather-status{top:-39px}
+}
 [data-layout="numbers"] .clock{font-size:58px}
 [data-layout="numbers"] .date{font-size:28px}
 [data-layout="numbers"] .temperature{font-size:73px}
 [data-layout="numbers"] .weather-reading small{font-size:21px}
-[data-layout="numbers"] #conditions,[data-layout="numbers"] #humidity-now{display:none}
 [data-layout="numbers"] .weather-meta{font-size:24px;font-weight:700}
-[data-layout="numbers"] .week-trend{display:block}
+[data-layout="numbers"] .week-trend{display:block;z-index:1}
+[data-layout="numbers"] .week-day strong,[data-layout="numbers"] .day-values{position:relative;z-index:2}
 [data-layout="numbers"] .week{position:relative}
 [data-layout="numbers"] .week-day{min-height:77px;font-size:23px;background:rgba(255,255,255,.32)}
-body[data-layout="numbers"][data-theme="night"] .week-day{background:rgba(13,23,20,.36)}
+body[data-layout="numbers"][data-theme="night"] .week-day{background:rgba(8,15,17,.84)}
 body[data-layout="numbers"][data-theme="ink"] .week-day{background:rgba(255,255,255,.35)}
 [data-layout="numbers"] .day-range{font-size:35px;line-height:.98}
 [data-layout="numbers"] .day-range .low{display:block;margin-left:0}
+[data-layout="numbers"] .day-values{flex-direction:row;justify-content:center;align-items:center;width:100%}
+[data-layout="numbers"] .day-values .day-range{order:-1;text-align:left;font-size:inherit;font-size:clamp(17px,2.7vw,32px)}
+[data-layout="numbers"] .day-values .symbol{font-size:clamp(13px,2.2vw,29px);margin-left:3px}
+[data-layout="numbers"] .route-result{font-variant-numeric:tabular-nums}
+.route-duration{margin-left:6px;white-space:nowrap}
 [data-layout="numbers"] .section-head h2{font-size:31px}
 [data-layout="numbers"] .hourly{justify-content:center}
 .numeric-forecast{width:100%;border-collapse:collapse;table-layout:fixed;text-align:center;font-variant-numeric:tabular-nums}
@@ -217,7 +243,7 @@ body[data-layout="numbers"][data-theme="ink"] .week-day{background:rgba(255,255,
 [data-layout="numbers"] .route-group{flex:1;min-width:0}
 [data-layout="numbers"] .route-group+.route-group{margin-left:10px;padding-left:9px;border-left:1px solid rgba(120,130,114,.34)}
 [data-layout="numbers"] .route-group h3{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-[data-layout="numbers"] .route-row{display:block;font-size:23px;line-height:1.02;min-height:0;padding:2px 1px}
+[data-layout="numbers"] .route-row{display:block;font-size:23px;line-height:1;min-height:0;padding:1px}
 [data-layout="numbers"] .route-row strong,[data-layout="numbers"] .route-result{display:block;text-align:left;overflow:hidden;text-overflow:ellipsis}
 [data-layout="numbers"] .route-result{margin:1px 0 0;font-size:21px}
 [data-layout="numbers"] .row{font-size:30px}
@@ -251,10 +277,102 @@ body[data-layout="numbers"][data-theme="ink"] .week-day{background:rgba(255,255,
   .layout-toggle{margin-left:4px;padding:4px}
   [data-layout="numbers"] .week-day{font-size:14px}
   [data-layout="numbers"] .day-range{font-size:19px}
+  [data-layout="numbers"] .day-values .day-range{font-size:15px}
+  [data-layout="numbers"] .day-values .symbol{font-size:12px;margin-left:1px}
   [data-layout="numbers"] .clock{font-size:56px}
   [data-layout="numbers"] .date{font-size:23px}
   [data-layout="numbers"] #commute-routes:not([hidden]){display:block}
   [data-layout="numbers"] .route-group+.route-group{margin-left:0;padding-left:0;border-left:0}
+}
+
+/* Independent forecast strip, with the daily labels below it. */
+.daily-forecast .week-trend{display:block;position:relative;width:100%;height:17px}
+[data-layout="numbers"] .daily-forecast .week-trend{height:20px}
+.daily-forecast .week{height:auto;padding-top:0}
+.daily-forecast .week-trend[hidden]{display:none}
+.week-day{align-self:stretch}
+.weather-status{top:2px;right:9px}
+.briefing-access{margin-left:10px;padding:3px 6px;border:0;border-bottom:1px solid currentColor;background:none;color:inherit;font-size:12px}
+.day-alert{display:block;max-width:100%;margin:0 0 5px;padding:4px 9px;border:1px solid rgba(120,130,114,.38);border-radius:8px;color:inherit;background:rgba(120,130,114,.12);text-align:left;font-weight:700;font-size:16px;line-height:1.15;overflow-wrap:break-word}
+.day-alert[hidden],.route-row[hidden]{display:none}
+#hourly-charts:not([hidden]){display:flex;flex-direction:column;flex:1}
+.hourly{display:flex;flex-direction:column}
+#hourly-charts .chart-group{display:flex;flex-direction:column;flex:1 0 auto;min-height:0}
+#hourly-charts .chart{height:60px;flex:1 0 60px}
+.chart-title{font-size:19px}
+.chart-title span{font-size:21px}
+.route-result{display:flex;align-items:baseline;gap:4px;margin-left:4px;line-height:1.2;font-variant-numeric:tabular-nums}
+[data-layout="full"] .route-result{display:grid;grid-template-columns:104px 58px 54px}
+.route-board{text-align:right}
+.route-delay-cell{text-align:right}
+.route-duration{text-align:right;margin-left:0}
+.route-result .route-delay-cell{flex-shrink:0}
+.route-result .route-delay{margin-left:0}
+.route-pick{background:rgba(75,146,116,.15);border-radius:4px}
+.route-comparison{font-size:12px;line-height:1.15;margin:1px 0 3px;font-weight:650}
+.route-toggle{color:inherit;background:none;border:0;text-decoration:underline;padding:2px 0;font-size:12px;text-align:left}
+[data-layout="numbers"] .route-result{display:flex;gap:6px;white-space:nowrap;font-size:18px}
+[data-layout="numbers"] .route-pick .route-board{font-size:1.12em;font-weight:800}
+[data-layout="numbers"] .route-row{font-size:20px}
+.agenda .rows{overflow:hidden}
+.agenda .event{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.agenda-row.is-next .event{font-weight:800}
+.agenda-row .event-time{flex:0 0 auto}
+#open-agenda{border:0;background:none;color:inherit;padding:0;font:inherit;font-weight:inherit}
+#agenda-details .agenda-row{justify-content:flex-start;align-items:baseline;gap:10px;padding:6px 0}
+#agenda-details .event{min-width:0;overflow-wrap:break-word}
+@media(min-width:850px){[data-layout="numbers"] .daily-forecast{margin-top:-36px}[data-layout="numbers"] .weather-status{top:-31px}}
+@media(min-width:681px) and (max-height:540px){#hourly-charts .chart{height:52px;flex-basis:52px}}
+@media(max-width:680px){
+  [data-layout="numbers"] .route-result{font-size:15px}
+  [data-layout="full"] .route-result{display:flex;flex-wrap:wrap}
+}
+
+/* Put the largest forecast symbol between the weekday and its temperatures. */
+.weather-main{justify-content:flex-start;gap:14px;align-self:stretch}
+.weather-main .weather-reading{text-align:left}
+.weather-main .weather-reading small{white-space:nowrap;margin-top:3px}
+.current-weather-icon{display:inline-flex;align-items:center;justify-content:center;flex:0 1 auto;min-width:0;padding:2px;background:none;border:0;color:inherit;font-size:clamp(23px,3.8vw,52px);line-height:1.13}
+.current-weather-icon:disabled{opacity:.55}
+.daily-forecast .week-day{min-height:99px;justify-content:center;padding:3px 1px}
+[data-layout="numbers"] .daily-forecast .week-day{min-height:104px;justify-content:center;padding:3px 1px}
+.daily-forecast .week-day .symbol,[data-layout="numbers"] .day-values .symbol{font-family:"Segoe UI Emoji","Noto Color Emoji",sans-serif;font-size:clamp(23px,4.2vw,56px);line-height:1.17;margin:0}
+[data-layout="numbers"] .day-values{flex-direction:column}
+[data-layout="numbers"] .day-values .day-range{order:0;text-align:center;font-size:clamp(14px,2.1vw,27px);line-height:1.05}
+[data-layout="numbers"] .day-range .low{display:inline;margin-left:3px}
+.daily-forecast .week-trend{height:19px}
+[data-layout="numbers"] .daily-forecast .week-trend{height:22px}
+[data-layout="numbers"] #numbers-art{filter:saturate(1.12)}
+body[data-layout="numbers"][data-theme="night"] #numbers-art{filter:brightness(.63) contrast(1.07) saturate(1.15)}
+body[data-theme="night"] .weather-art{opacity:.54;filter:brightness(.59) saturate(1.15)}
+body[data-layout="numbers"][data-theme="night"] .weather{background:rgba(8,15,17,.51)}
+body[data-layout="numbers"][data-theme="night"] .week-day{background:rgba(8,15,17,.61)}
+body[data-layout="numbers"][data-theme="night"] .card{background:rgba(8,15,17,.84)}
+body[data-theme="night"] .weather{text-shadow:0 1px 3px #000,0 0 7px #000}
+body[data-theme="ink"] .symbol,body[data-theme="ink"] .current-weather-icon{filter:grayscale(1) contrast(1.3)}
+[data-layout="numbers"] .route-row{font-size:18px}
+[data-layout="numbers"] .route-result{font-size:16px}
+[data-layout="numbers"] .route-group h3{font-size:20px}
+[data-layout="numbers"] #daily-charts .chart{display:block}
+#daily-charts .chart{height:108px}
+#daily-charts .chart-title{font-size:17px}
+@media(min-width:650px){#daily-charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 18px}}
+@media(min-width:850px){
+  [data-layout="full"] #commute-routes:not([hidden]){display:flex;gap:8px}
+  [data-layout="full"] .route-group{flex:1;min-width:0}
+  [data-layout="full"] .route-row{display:block;min-height:0;padding:1px 0}
+  [data-layout="full"] .route-row strong{display:block}
+  [data-layout="full"] .route-result{display:flex;margin-left:0;font-size:13px}
+  [data-layout="numbers"] .daily-forecast{margin-top:-49px}
+  [data-layout="numbers"] .weather-status{top:-42px}
+}
+@media(max-width:850px){.weather-main{gap:8px}.weather-main .weather-reading small{font-size:15px}}
+@media(max-width:480px){
+  .daily-forecast .week-day,[data-layout="numbers"] .daily-forecast .week-day{min-height:68px}
+  .daily-forecast .week-day .symbol,[data-layout="numbers"] .day-values .symbol{font-size:23px}
+  [data-layout="numbers"] .day-values .day-range{font-size:11px}
+  .wide-inputs{flex-wrap:wrap}
+  .wide-inputs>div{flex:1 0 40%}
 }
 </style>
 </head>
@@ -266,9 +384,9 @@ body[data-layout="numbers"][data-theme="ink"] .week-day{background:rgba(255,255,
     <div class="location"><i class="location-dot" aria-hidden="true"></i><span id="place"></span></div><button class="layout-toggle" id="toggle-layout" type="button" aria-pressed="false">Numbers</button>
     <div class="controls"><button id="refresh" type="button" aria-label="Refresh data">↻ Refresh</button><button id="configure" type="button">Settings</button></div>
   </header>
-  <section class="hero" aria-label="Day briefing">
+  <section class="hero" aria-label="Date and time">
     <div class="time-box"><time id="clock" class="clock">--:--</time><p class="date" id="date"></p></div>
-    <div class="brief"><h1 id="greeting">Today at a glance.</h1><button id="briefing" type="button" aria-haspopup="dialog">Waiting for the latest updates.</button></div>
+    <button class="briefing-access" id="briefing" type="button" aria-haspopup="dialog">Briefing</button>
   </section>
   <section class="weather" aria-label="Weather">
       <div class="weather-art" id="weather-art" data-scene="cloud" aria-hidden="true"></div>
@@ -276,8 +394,8 @@ body[data-layout="numbers"][data-theme="ink"] .week-day{background:rgba(255,255,
       <div class="weather-content">
         <div class="weather-main">
           <div class="weather-reading"><p class="temperature" id="temperature">—°</p><small>Now</small></div>
-          <div class="weather-meta"><strong id="conditions">Current conditions</strong><span id="humidity-now"></span><span id="wind-now"></span></div>
           <div class="weather-reading"><p class="temperature" id="feels-now">—°</p><small>Feels like</small></div>
+          <button class="current-weather-icon" id="current-weather-icon" type="button" aria-label="Show today’s weather charts" aria-haspopup="dialog" disabled>—</button>
         </div>
         <div class="daily-forecast">
           <canvas class="week-trend" id="week-trend" aria-hidden="true"></canvas>
@@ -285,6 +403,7 @@ body[data-layout="numbers"][data-theme="ink"] .week-day{background:rgba(255,255,
         </div>
       </div>
   </section>
+  <button class="day-alert" id="day-alert" type="button" aria-haspopup="dialog" hidden></button>
   <div class="layout">
     <section class="card hourly" aria-label="Next 24 hours">
       <div class="weather-art" id="hourly-art" data-scene="cloud" aria-hidden="true"></div>
@@ -298,7 +417,7 @@ body[data-layout="numbers"][data-theme="ink"] .week-day{background:rgba(255,255,
       <section class="card" id="transit-card" aria-labelledby="transit-heading">
         <header class="section-head"><h2 id="transit-heading">Departures</h2><span id="stop-name"></span></header>
         <section class="drive-board" id="drive-board" aria-label="Driving options and traffic delay" hidden>
-          <div class="section-head"><h3>Drive to work</h3><span id="drive-as-of"></span></div>
+          <div class="section-head"><h3>Drive to work · TomTom</h3><span id="drive-as-of"></span></div>
           <p class="drive-status" id="drive-status" role="status"></p><ul class="drive-options" id="drive-options"></ul>
         </section>
         <div id="commute-routes" hidden></div>
@@ -313,15 +432,21 @@ body[data-layout="numbers"][data-theme="ink"] .week-day{background:rgba(255,255,
         </div>
       </section>
       <section class="card agenda" id="agenda-card" aria-labelledby="agenda-heading">
-        <header class="section-head"><h2 id="agenda-heading">Agenda</h2></header>
+        <header class="section-head"><h2 id="agenda-heading"><button id="open-agenda" type="button" aria-haspopup="dialog">Agenda</button></h2></header>
         <div class="rows" id="events"></div>
         <p class="empty" id="agenda-empty"></p>
         <button type="button" class="link-button" id="connect-calendar">Connect calendar</button>
       </section>
     </div>
   </div>
-  <footer class="foot"><span id="status" role="status"></span><div>Weather by <a href="https://open-meteo.com/">Open-Meteo</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, rounded) · Transit and road traffic are simulated</div></footer>
+  <footer class="foot"><span id="status" role="status"></span><div>Weather by <a href="https://open-meteo.com/">Open-Meteo</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, rounded) · Transit by MVG</div></footer>
 </main>
+<div class="overlay" id="agenda-overlay" hidden>
+  <section class="settings detail" aria-labelledby="agenda-detail-heading" role="dialog" aria-modal="true">
+    <div class="section-head"><h2 id="agenda-detail-heading">Agenda · next 7 days</h2><button class="link-button" id="close-agenda" type="button">Close</button></div>
+    <div id="agenda-details"></div>
+  </section>
+</div>
 <div class="overlay" id="briefing-overlay" hidden>
   <section class="settings detail" aria-labelledby="briefing-heading" role="dialog" aria-modal="true">
     <div class="section-head"><h2 id="briefing-heading">Briefing</h2><button class="link-button" id="close-briefing" type="button">Close</button></div>
@@ -335,13 +460,53 @@ body[data-layout="numbers"][data-theme="ink"] .week-day{background:rgba(255,255,
     <label for="place-query">Weather location</label>
     <div class="search-row"><input id="place-query" placeholder="City or town" autocomplete="off"><button type="button" class="link-button" id="find-place">Find place</button></div>
     <select id="place-result" aria-label="Choose weather location"></select>
-    <label><input id="show-transit" type="checkbox"> Show example departures</label>
-    <p>Departures, journeys and road traffic use simulated Munich data in this release.</p>
-    <label><input id="show-commutes" type="checkbox"> Show example journeys instead of the stop board</label>
+    <label><input id="show-transit" type="checkbox"> Show Munich-area departures</label>
+    <label for="address-query">Home address for nearby stops</label>
+    <div class="search-row"><input id="address-query" placeholder="Street, number, postcode, Munich" autocomplete="off" maxlength="160"><button type="button" class="link-button" id="find-address">Find address</button></div>
+    <select id="address-result" aria-label="Choose matching address"></select>
+    <button type="button" class="link-button" id="nearby-stops">Use address to find stops</button>
+    <div class="search-row"><input id="stop-query" aria-label="Search stop" placeholder="e.g. [private stop removed]" autocomplete="off"><button type="button" class="link-button" id="find-stop">Find stop</button></div>
+    <select id="stop-result" aria-label="Choose transit stop"></select>
+    <label for="direction-setting">Default departure direction</label>
+    <select id="direction-setting"><option value="all">Both directions</option><option value="in">Inner city</option><option value="out">Outer city</option></select>
+    <details>
+      <summary>Fine-tune departure directions</summary>
+      <p>Direction is estimated from destination locations. Add destination names to override it for routes that curve or cross the city.</p>
+      <div class="wide-inputs"><div><label for="in-destinations">Inner city destinations</label><input id="in-destinations" placeholder="e.g. Hauptbahnhof" maxlength="240"></div><div><label for="out-destinations">Outer city destinations</label><input id="out-destinations" placeholder="e.g. Wolfratshausen" maxlength="240"></div></div>
+      <p>Use commas to separate destinations.</p>
+    </details>
+    <fieldset class="commute-destinations">
+      <legend>Commute destinations</legend>
+      <label><input id="show-commutes" type="checkbox"> Show school and work routes from the saved home address</label>
+      <div class="wide-inputs">
+        <div><label for="school-destination">School address or place</label><input id="school-destination" maxlength="160" autocomplete="off">
+        <label for="school-name">School display name (optional)</label><input id="school-name" maxlength="60" autocomplete="off"></div>
+        <div><label for="work-destination">Work address or place</label><input id="work-destination" maxlength="160" autocomplete="off">
+        <label for="work-name">Work display name (optional)</label><input id="work-name" maxlength="60" autocomplete="off"></div>
+      </div>
+    </fieldset>
+    <details class="route-settings">
+      <summary>Boarding stops and access times</summary>
+      <div class="wide-inputs">
+        <div><label for="walk-boarding">Walk to bus stop</label><input id="walk-boarding" maxlength="100"><label for="walk-lines">Bus lines (comma separated)</label><input id="walk-lines" maxlength="80" placeholder="[route removed]"><label for="walk-minutes">Walk minutes</label><input id="walk-minutes" type="number" min="1" max="90" placeholder="Estimate"></div>
+        <div><label for="[route removed]-boarding">Bike to [route removed]</label><input id="[route removed]-boarding" maxlength="100"><label for="[route removed]-minutes">Bike minutes to [route removed]</label><input id="[route removed]-minutes" type="number" min="1" max="90" placeholder="Estimate"></div>
+        <div><label for="[route removed]-boarding">Bike to [route removed]</label><input id="[route removed]-boarding" maxlength="100"><label for="[route removed]-minutes">Bike minutes to [route removed]</label><input id="[route removed]-minutes" type="number" min="1" max="90" placeholder="Estimate"></div>
+      </div>
+      <p>Home and destination coordinates go to MVG to calculate public transport trips.</p>
+    </details>
+    <details id="routing-key-controls">
+      <summary>Car routes · TomTom</summary>
+      <p>Import a plain text file containing only your Routing API key. Dayframe encrypts it on this tablet and sends your home and work coordinates to TomTom when it fetches driving options.</p>
+      <button type="button" class="link-button" id="import-routing-key">Import key file</button>
+      <button type="button" class="link-button" id="remove-routing-key" hidden>Remove key</button>
+      <p id="routing-key-status" role="status"></p>
+      <label for="drive-coordinates">Work coordinates (optional)</label><input id="drive-coordinates" placeholder="Latitude, longitude" maxlength="64">
+      <p>Refreshes Mon–Fri 06:00–09:30. Tap Refresh for a live check at other times.</p>
+    </details>
     <label><input id="show-agenda" type="checkbox"> Show agenda</label>
     <label id="awake-option"><input id="keep-awake" type="checkbox"> Keep screen on while open</label>
     <label id="brightness-option" for="night-brightness">Dim screen in Night mode</label><select id="night-brightness"><option value="0">Use system brightness</option><option value="15">15%</option><option value="25">25%</option><option value="40">40%</option></select>
-    <label id="pin-option"><input id="prefer-demo" type="checkbox"> Use example weather and agenda</label>
+    <label id="pin-option"><input id="prefer-demo" type="checkbox"> Use example data</label>
     <details>
       <summary>AI briefing setup</summary>
       <p>Optional. With a connected service, Dayframe sends weather, departures and calendar times. Event titles stay on the tablet.</p>

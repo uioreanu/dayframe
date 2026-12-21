@@ -7,11 +7,11 @@ android {
     compileSdk 36
 
     defaultConfig {
-        applicationId 'io.github.uioreanu.dayframe'
+        applicationId providers.gradleProperty('dayframeApplicationId').getOrElse('io.github.uioreanu.dayframe')
         minSdk 23
         targetSdk 36
-        versionCode 11
-        versionName '3.6'
+        versionCode 16
+        versionName '3.9.1'
     }
 
     compileOptions {

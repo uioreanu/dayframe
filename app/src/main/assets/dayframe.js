@@ -6,16 +6,21 @@
   var minute = 60000;
   var defaultPlace = { name: "Munich", latitude: 48.10, longitude: 11.53 };
   var settings = read("settings") || {
-    theme: "auto", place: defaultPlace, 
+    theme: "auto", place: defaultPlace, stop: { name: "[private stop removed]", id: "" },
     showTransit: true, showAgenda: true, awake: true, brightness: 25, demo: preview
   };
   var sources = {};
   var generation = 0;
+  var resolvedStops = {};
   var lastClockMinute = -1;
   var lastRenderMinute = -1;
   var endpoints = {
     forecast: "https://api.open-meteo.com/v1/forecast",
-    places: "https://geocoding-api.open-meteo.com/v1/search"
+    places: "https://geocoding-api.open-meteo.com/v1/search",
+    stops: "https://www.mvg.de/api/bgw-pt/v3/locations",
+    nearby: "https://www.mvg.de/api/bgw-pt/v3/stations/nearby",
+    departures: "https://www.mvg.de/api/bgw-pt/v3/departures",
+    routes: "https://www.mvg.de/api/bgw-pt/v3/routes"
   };
   function read(key) {
     try { return JSON.parse(localStorage.getItem("dayframe." + key)); }
@@ -67,7 +72,7 @@
     return request("forecast", {
       latitude: settings.place.latitude, longitude: settings.place.longitude,
       current: "temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,wind_speed_10m",
-      hourly: "temperature_2m,apparent_temperature,relative_humidity_2m,precipitation_probability,weather_code",
+      hourly: "temperature_2m,apparent_temperature,relative_humidity_2m,precipitation_probability,weather_code,wind_speed_10m",
       daily: "weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max,wind_speed_10m_max",
       forecast_days: 7, timezone: "auto", timeformat: "unixtime"
     }).then(function (data) {
@@ -75,6 +80,137 @@
         throw new Error("Forecast format changed");
       }
       return data;
+    });
+  }
+  function locations(query) {
+    return request("stops", { query: query }).then(function (results) {
+      if (!Array.isArray(results)) throw new Error("Stop search format changed");
+      return results;
+    });
+  }
+  function station(item) {
+    var distance = Number.isFinite(item.distanceInMeters) ? Math.round(item.distanceInMeters) + " m" : "";
+    return { id: item.globalId, name: item.name, detail: [item.place, distance].filter(Boolean).join(" · "),
+      latitude: item.latitude, longitude: item.longitude };
+  }
+  function stations(results) {
+    return results.filter(function (item) { return item.globalId && item.name; }).map(station);
+  }
+  function findStops(query) { return locations(query).then(stations); }
+  function addressMatches(query) {
+    return locations(query).then(function (results) {
+      return results.filter(function (item) {
+        return (item.type === "ADDRESS" || item.type === "STREET") && coordinates(item);
+      }).map(function (item) {
+        return {
+          name: item.name || [item.street, item.houseNumber].filter(Boolean).join(" ") || query,
+          detail: item.place || "", latitude: item.latitude, longitude: item.longitude
+        };
+      });
+    });
+  }
+  function coordinates(place) {
+    return place && Number.isFinite(place.latitude) && Number.isFinite(place.longitude);
+  }
+  function normalized(name) {
+    return String(name || "").toLowerCase().replace(/\s+/g, " ").trim();
+  }
+  var destinationCache = read("destinationLocations") || {};
+  var directionPending = false;
+  var directionReadyAt = 0;
+  function estimateDirection(origin, target) {
+    if (!coordinates(origin) || !coordinates(target)) return "";
+    var center = { latitude: 48.1374, longitude: 11.5755 };
+    var legX = (target.longitude - origin.longitude) * .67;
+    var legY = target.latitude - origin.latitude;
+    var centerX = (center.longitude - origin.longitude) * .67;
+    var centerY = center.latitude - origin.latitude;
+    var projection = legX * centerX + legY * centerY;
+    var lengths = Math.sqrt((legX * legX + legY * legY) * (centerX * centerX + centerY * centerY));
+    if (!lengths || Math.abs(projection / lengths) < .25) return "";
+    return projection > 0 ? "in" : "out";
+  }
+  function directionFor(item, stop) {
+    var destination = normalized(item.destination);
+    function listed(names) {
+      return (names || "").split(",").some(function (name) {
+        var term = normalized(name);
+        return !!term && destination.indexOf(term) !== -1;
+      });
+    }
+    if (listed(settings.inDestinations)) return "in";
+    if (listed(settings.outDestinations)) return "out";
+    if (settings.demo) return item.demoDirection || "";
+    return estimateDirection(stop, destinationCache[destination] && destinationCache[destination].location);
+  }
+  function resolveDirections(rows, stop) {
+    if (directionPending || Date.now() < directionReadyAt || !coordinates(stop)) return;
+    var unique = [];
+    var attempts = {};
+    rows.forEach(function (item) {
+      var key = normalized(item.destination);
+      if (key && !attempts[key] && (!destinationCache[key] || Date.now() - destinationCache[key].at > 7 * 86400000)) {
+        attempts[key] = true;
+        unique.push({ key: key, name: item.destination });
+      }
+    });
+    if (!unique.length) return;
+    directionPending = true;
+    directionReadyAt = Date.now() + 45000;
+    Promise.all(unique.slice(0, 6).map(function (destination) {
+      return findStops(destination.name).then(function (matches) {
+        var options = matches.filter(function (candidate) { return coordinates(candidate); });
+        var exact = options.filter(function (candidate) { return normalized(candidate.name) === destination.key; });
+        var location = exact.length === 1 ? exact[0] : options.length === 1 ? options[0] : null;
+        destinationCache[destination.key] = { at: Date.now(), location: location };
+      }, function () { /* Keep network failures eligible for a later retry. */ });
+    })).then(function () {
+      directionPending = false;
+      var keys = Object.keys(destinationCache);
+      if (keys.length > 200) {
+        keys.sort(function (a, b) { return destinationCache[b].at - destinationCache[a].at; });
+        keys.slice(200).forEach(function (key) { delete destinationCache[key]; });
+      }
+      write("destinationLocations", destinationCache);
+      render();
+    });
+  }
+  function departures() {
+    var stop = settings.stop;
+    var remembered = read("resolvedStop");
+    var resolved = stop.id ? stop : resolvedStops[stop.name] ||
+      (remembered && remembered.name === stop.name && remembered.id ? remembered : null);
+    return (resolved && coordinates(resolved) ? Promise.resolve(resolved) : findStops(stop.name).then(function (matches) {
+      var exact = matches.filter(function (candidate) {
+        return candidate.name.toLowerCase() === stop.name.toLowerCase();
+      });
+      var chosen = stop.id ? exact.filter(function (candidate) { return candidate.id === stop.id; })[0] : exact[0];
+      chosen = chosen || resolved;
+      if (!chosen) throw new Error("Choose a stop in Settings");
+      resolvedStops[stop.name] = chosen;
+      write("resolvedStop", chosen);
+      return chosen;
+    }, function (error) {
+      if (resolved) return resolved;
+      throw error;
+    })).then(function (selected) {
+      return request("departures", { globalId: selected.id, limit: 32 }).then(function (data) {
+        if (!Array.isArray(data)) throw new Error("Departures format changed");
+        return { stop: selected, rows: data.map(function (item) {
+          var planned = Number(item.plannedDepartureTime);
+          var real = Number(item.realtimeDepartureTime);
+          return {
+            line: item.label || item.line || "—", mode: item.transportType || "",
+            destination: item.destination || "Destination unavailable",
+            time: item.cancelled || !item.realtime ? planned : (real || planned),
+            delay: item.realtime ? Number(item.delayInMinutes) || 0 : 0,
+            cancelled: item.cancelled === true, realtime: item.realtime === true,
+            incident: (Array.isArray(item.messages) ? item.messages : []).filter(function (message) {
+              return message && message.type === "INCIDENT" && typeof message.text === "string";
+            }).map(function (message) { return message.text; })[0]
+          };
+        }).filter(function (row) { return row.time > 0; }) };
+      });
     });
   }
   function createSource(name, identity, interval, maxAge, load) {
@@ -87,7 +223,8 @@
   function resetSources() {
     generation += 1;
     sources = {
-      weather: createSource("weather", "7d:" + settings.place.latitude + "," + settings.place.longitude, 30 * minute, 180 * minute, forecast)
+      weather: createSource("weather", "7d-wind:" + settings.place.latitude + "," + settings.place.longitude, 30 * minute, 180 * minute, forecast),
+      transit: createSource("transit", settings.stop.id || settings.stop.name, 90 * 1000, 5 * minute, departures)
     };
   }
   function updateSource(source, now, force) {
@@ -116,7 +253,9 @@
     if (document.hidden || settings.demo) return;
     var now = Date.now();
     updateSource(sources.weather, now, force);
-
+    if (window.dayframeCommutes.active(settings)) window.dayframeCommutes.refresh(settings, request, now, force, render);
+    else if (settings.showTransit) updateSource(sources.transit, now, force);
+    window.dayframeDrive.refresh(settings, request, new Date(now), false, render);
   }
   function stamp(source, valid, freshPrefix) {
     if (!source.result || !valid) return source.failed ? "Unavailable" : "Connecting…";
@@ -138,6 +277,7 @@
       hourly: {
         time: times, temperature_2m: temp,
         apparent_temperature: temp.map(function (value, index) { return value - 2 - (index % 3 === 0 ? 1 : 0); }),
+        wind_speed_10m: times.map(function (_, index) { return 7 + index % 17; }),
         relative_humidity_2m: temp.map(function (value) { return 97 - value * 3; }),
         precipitation_probability: times.map(function (_, index) { return index % 24 >= 17 ? 58 : 20; }),
         weather_code: times.map(function (_, index) { return index % 24 >= 17 ? 61 : 2; })
@@ -211,8 +351,9 @@
     var direction = settings.direction || "all";
     var upcoming = transit ? transit.rows.filter(function (row) { return row.time >= +now - 30000; })
       .sort(function (a, b) { return a.time - b.time; }) : [];
+    if (direction !== "all" && !settings.demo && transit && !document.hidden) resolveDirections(upcoming, transit.stop);
     var rows = upcoming.filter(function (row) {
-      return direction === "all" || row.demoDirection === direction;
+      return direction === "all" || directionFor(row, transit.stop) === direction;
     }).slice(0, 4);
     Array.prototype.forEach.call(byId("direction-picker").children, function (button) {
       button.setAttribute("aria-pressed", String(button.getAttribute("data-direction") === direction));
@@ -229,10 +370,12 @@
         Math.max(0, Math.ceil((item.time - +now) / minute)) + " min"));
       list.appendChild(row);
     });
-    say("stop-name", "Example");
+    say("stop-name", transit && transit.stop ? transit.stop.name : settings.stop.name);
     var affected = rows.filter(function (row) { return row.incident; })[0];
     var message = affected ? affected.line + " · " + affected.incident :
-      rows.length ? "" : "No example departures in this direction.";
+      rows.length ? "" : transit ? (directionPending ? "Looking up destinations…" :
+        upcoming.length && direction !== "all" ? "No departures matched. Try Both or fine-tune the direction in Settings." : "No upcoming departures in this feed.") :
+        sources.transit.failed ? "Departures unavailable. Check your stop in Settings." : "Fetching departures…";
     say("transit-status", message);
     byId("transit-status").className = affected ? "empty incident" : "empty";
     byId("transit-status").title = affected ? message : "";
@@ -261,44 +404,52 @@
       { title: "Swim practice", start: +now + 23 * 60 * minute }];
     var items = (settings.demo ? demoEvent : calendar.events).filter(function (event) {
       return !event.end || event.end > +now;
-    }).slice(0, settings.layout === "numbers" ? 3 : 1);
-    items.forEach(function (event) {
-      var row = node("div", "agenda-row");
+    }).sort(function (a, b) { return a.start - b.start; });
+    var timed = items.filter(function (event) { return !event.allDay; });
+    var allDay = items.filter(function (event) {
+      return event.allDay && !/^(?:week|calendar week|kw|kalenderwoche)\s*\d{1,2}(?:\s+(?:of\s+)?\d{4})?$/i.test(event.title.trim());
+    });
+    function addRow(container, event, next) {
+      var row = node("div", "agenda-row" + (next ? " is-next" : ""));
       var date = new Date(event.start);
       var label = event.allDay ? event.dayLabel : upcomingLabel(date, now);
       var eventTime = event.allDay ? label + " · All day" : label + " · " + clock(date);
       row.appendChild(node("time", "event-time", eventTime));
-      row.appendChild(node("span", "event", event.title));
-      list.appendChild(row);
-    });
+      var title = node("span", "event", event.title);
+      title.title = event.title;
+      row.appendChild(title);
+      container.appendChild(row);
+    }
+    var shown = timed.concat(allDay).slice(0, settings.layout === "numbers" ? 3 : 2);
+    shown.forEach(function (event) { addRow(list, event, timed[0] === event); });
+    var fullAgenda = byId("agenda-details");
+    fullAgenda.textContent = "";
+    items.forEach(function (event) { addRow(fullAgenda, event, timed[0] === event); });
+    byId("open-agenda").disabled = !items.length;
     byId("connect-calendar").hidden = !android || settings.demo || calendar.state !== "permission";
-    say("agenda-empty", items.length ? "" : !android ? "Connect your device calendar in the Android app." :
+    say("agenda-empty", shown.length ? "" : items.length ? "More in Agenda." : !android ? "Connect your device calendar in the Android app." :
       calendar.state === "permission" ? "Connect a calendar already synced to this tablet." :
       calendar.state === "error" ? "Calendar unavailable." :
       calendar.state === "ready" ? "No events in the next 7 days." : "Loading calendar…");
-    byId("agenda-empty").hidden = !!items.length;
+    byId("agenda-empty").hidden = !!shown.length;
     return items;
   }
   function render() {
     var now = new Date();
     lastRenderMinute = Math.floor(+now / minute);
     var weather = settings.demo ? demoWeather(now) : sourceData(sources.weather, +now);
-    var transit = demoTransit(now);
-    var hour = now.getHours();
-    var greeting = hour < 12 ? "Good morning." : hour < 18 ? "Good afternoon." : "Good evening.";
+    var transit = settings.demo ? demoTransit(now) : sourceData(sources.transit, +now);
     if (document.body.getAttribute("data-theme") !== usingTheme(now)) applyDisplay(now);
-    say("greeting", greeting);
     say("place", settings.place.name);
     say("weather-status", settings.demo ? "Example" : stamp(sources.weather, weather, "As of "));
     byId("transit-card").hidden = !settings.showTransit;
     byId("agenda-card").hidden = !settings.showAgenda;
     var hours = futureHours(weather, now);
     var commutes = window.dayframeCommutes.render(settings, +now);
-    window.dayframeDrive.render(settings.showTransit);
+    window.dayframeDrive.render(settings, now);
     var rows = settings.showTransit && !commutes ? renderDepartures(transit, now) : [];
     var agenda = settings.showAgenda ? renderEvents(now) : [];
     window.dayframeWeather.render(weather, now);
-    fitNumbersLayout();
     var facts = [];
     var wet = hours.slice(0, 6).filter(function (point) { return point.rain >= 55; })[0];
     var disruption = rows.filter(function (row) { return row.cancelled || row.delay >= 5 || row.incident; })[0];
@@ -310,11 +461,14 @@
     var high = weather && weather.daily.temperature_2m_max[0];
     if (wet) facts.push("Rain is likely around " + clock(new Date(wet.time * 1000)) + ".");
     else if (typeof high === "number") facts.push("Today's high is " + degrees(high) + ".");
-    if (settings.demo && disruption) {
+    var commuteBriefing = (commutes && window.dayframeCommutes.briefing(settings, +now)) ||
+      window.dayframeDrive.briefing(settings, now);
+    if (commuteBriefing) facts.push(commuteBriefing);
+    else if (disruption) {
       if (disruption.cancelled) facts.push("A " + disruption.line + " departure is cancelled.");
       else if (disruption.delay >= 5) facts.push("The " + disruption.line + " is " + disruption.delay + " minutes late.");
       else facts.push("There's a service alert on the " + disruption.line + ".");
-    } else if (settings.demo && rows.length) {
+    } else if (rows.length) {
       facts.push("The next " + rows[0].line + " is " + (rows[0].realtime ? "expected" : "scheduled") +
         " at " + clock(new Date(rows[0].time)) + ".");
     }
@@ -326,17 +480,32 @@
     var fallback = facts.slice();
     if (nextEvent) fallback[fallback.length - 1] = upcomingLabel(eventDate, now) + " at " +
       clock(eventDate) + " · " + nextEvent.title.slice(0, 60).replace(/[.!?]+$/, "") + ".";
+    var cancellation = commutes ? window.dayframeCommutes.cancellation(settings, +now) : "";
+    if (!cancellation && disruption && disruption.cancelled) cancellation = disruption.line + " cancelled";
+    var eventMinutes = nextEvent ? Math.ceil((nextEvent.start - +now) / minute) : Infinity;
+    var alert = cancellation;
+    if (!alert && eventMinutes <= 60) alert = nextEvent.title + (eventMinutes ? " in " + eventMinutes + " min" : " now");
+    if (!alert && wet && wet.time * 1000 <= +now + 2 * 60 * minute) {
+      alert = "Rain likely around " + clock(new Date(wet.time * 1000));
+    }
+    var reportedDelay = commuteBriefing && commuteBriefing.match(/(\d+) minutes/);
+    if (!alert && reportedDelay && Number(reportedDelay[1]) >= 5) alert = commuteBriefing;
+    if (!alert && disruption && disruption.delay >= 5) alert = disruption.line + " · " + disruption.delay + " min late";
+    if (!alert && disruption && disruption.incident) alert = disruption.line + " · Service alert";
+    var alertButton = byId("day-alert");
+    alertButton.textContent = alert || "";
+    alertButton.hidden = !alert;
+    fitTabletLayout();
     if (!fallback.length) fallback.push("No live updates are available yet.");
     if (fallback.length < 2) fallback.push("The dashboard will update when more data arrives.");
     window.dayframeBriefing(fallback, facts, {
       endpoint: settings.aiEndpoint, token: settings.aiToken, demo: settings.demo, refresh: render
     }, function (summary) {
-      say("briefing", summary);
       say("briefing-full", summary);
     });
-    var status = settings.demo ? "Example weather and agenda · change in Settings" :
+    var status = settings.demo ? "Example data · change this in Settings" :
       (navigator.onLine === false ? "Offline · showing available cached data" : "Weather " + stamp(sources.weather, weather).toLowerCase() +
-        (settings.showTransit ? " · Example departures" : ""));
+        (commutes ? " · Routes by MVG" : settings.showTransit ? " · Transit " + stamp(sources.transit, transit).toLowerCase() : ""));
     say("status", status);
   }
   function tick(force) {
@@ -366,26 +535,58 @@
     if (values.length) select.selectedIndex = 0;
     byId(field).setAttribute("aria-invalid", values.length ? "false" : "true");
   }
-  var placeSearch = 0;
-  function searchPlace() {
-    var value = byId("place-query").value.trim();
-    var current = ++placeSearch;
+  var searchSequence = { place: 0, stop: 0, address: 0, nearby: 0 };
+  function search(kind) {
+    var field = kind + "-query";
+    var value = byId(field).value.trim();
+    var current = ++searchSequence[kind];
     if (value.length < 2) { say("settings-status", "Enter at least two characters."); return; }
-    say("settings-status", "Searching.");
-    request("places", { name: value, count: 8, language: "en" }).then(function (response) {
-      if (current !== placeSearch) return;
-      var results = (response.results || []).map(function (place) {
-        return { name: place.name, latitude: place.latitude, longitude: place.longitude,
-          detail: [place.admin1, place.country].filter(Boolean).join(", ") };
+    say("settings-status", "Searching…");
+    if (kind === "stop") searchSequence.nearby += 1;
+    if (kind === "address") {
+      searchSequence.nearby += 1;
+      options("address-result", [], field);
+    }
+    var lookup = kind === "stop" ? findStops(value) : kind === "address" ? addressMatches(value) :
+      request("places", { name: value, count: 8, language: "en" })
+      .then(function (response) {
+        return (response.results || []).map(function (place) {
+          return { name: place.name, latitude: place.latitude, longitude: place.longitude,
+            detail: [place.admin1, place.country].filter(Boolean).join(", ") };
+        });
       });
-      if (results.length) options("place-result", results, "place-query");
-      say("settings-status", results.length ? "Choose a result, then save." : "No results found.");
+    lookup.then(function (results) {
+      if (current !== searchSequence[kind]) return;
+      if (results.length) options(kind + "-result", results, field);
+      say("settings-status", results.length ? (kind === "address" ? "Choose the matching address, then find nearby stops." :
+        "Choose a result, then save.") : "No results found.");
     }, function () {
-      if (current === placeSearch) say("settings-status", "Search unavailable. Try again when online.");
+      if (current === searchSequence[kind]) say("settings-status", "Search unavailable. Try again when online.");
+    });
+  }
+  function nearbyStops() {
+    var value = byId("address-result").value;
+    if (!value) {
+      say("settings-status", "Find and select a matching home address first.");
+      return;
+    }
+    var address = JSON.parse(value);
+    var current = ++searchSequence.nearby;
+    searchSequence.stop += 1;
+    say("settings-status", "Looking up nearby stops…");
+    request("nearby", { latitude: address.latitude, longitude: address.longitude }).then(function (results) {
+      if (current !== searchSequence.nearby) return;
+      var stops = Array.isArray(results) ? stations(results).slice(0, 12) : [];
+      if (stops.length) options("stop-result", stops, "stop-query");
+      say("settings-status", stops.length ? "Choose a nearby stop and save." : "No nearby stops found. You can also search by stop name.");
+    }, function () {
+      if (current === searchSequence.nearby) say("settings-status", "Nearby stop search unavailable. Try searching by stop name.");
     });
   }
   function openSettings() {
-    byId("show-commutes").checked = settings.showCommutes !== false;
+    window.dayframeCommutes.openSettings(settings);
+    window.dayframeDrive.showKeyStatus();
+    byId("drive-coordinates").value = settings.driveCoordinates || "";
     byId("theme").value = settings.theme;
     byId("show-transit").checked = settings.showTransit;
     byId("show-agenda").checked = settings.showAgenda;
@@ -395,14 +596,26 @@
     byId("ai-endpoint").value = settings.aiEndpoint || "";
     byId("ai-token").value = settings.aiToken || "";
     byId("place-query").value = "";
+    byId("stop-query").value = "";
+    byId("address-query").value = settings.address ? settings.address.name + (settings.address.detail ? ", " + settings.address.detail : "") : "";
+    byId("direction-setting").value = settings.direction || "all";
+    byId("in-destinations").value = settings.inDestinations || "";
+    byId("out-destinations").value = settings.outDestinations || "";
     byId("brightness-option").hidden = byId("night-brightness").hidden = !android;
     if (!android) byId("night-brightness").style.display = "none";
     options("place-result", [settings.place], "place-query");
+    options("stop-result", [settings.stop], "stop-query");
+    options("address-result", settings.address ? [settings.address] : [], "address-query");
     say("settings-status", "");
     byId("settings-overlay").hidden = false;
     byId("theme").focus();
   }
   window.dayframeCloseSettings = function () {
+    if (!byId("agenda-overlay").hidden) {
+      byId("agenda-overlay").hidden = true;
+      byId("open-agenda").focus();
+      return true;
+    }
     if (window.dayframeWeather.closeDetail()) return true;
     if (window.dayframeCommutes.close()) return true;
     if (!byId("briefing-overlay").hidden) {
@@ -411,7 +624,10 @@
       return true;
     }
     if (byId("settings-overlay").hidden) return false;
-    placeSearch += 1;
+    searchSequence.place += 1;
+    searchSequence.stop += 1;
+    searchSequence.address += 1;
+    searchSequence.nearby += 1;
     byId("settings-overlay").hidden = true;
     byId("configure").focus();
     return true;
@@ -420,29 +636,41 @@
     event.preventDefault();
     var endpoint = byId("ai-endpoint").value.trim();
     var token = byId("ai-token").value.trim();
+    var coordinates = byId("drive-coordinates").value.trim();
+    if (coordinates && !window.dayframeDrive.parseCoordinates(coordinates)) {
+      say("settings-status", "Enter latitude, longitude for the work address, or leave it blank.");
+      return;
+    }
     if ((endpoint || token) && (!/^https:\/\/[^\s/@?#]+\/dayframe\/briefing$/.test(endpoint) || !/^[a-zA-Z0-9._~-]{16,128}$/.test(token))) {
       say("settings-status", "Enter an HTTPS URL ending in /dayframe/briefing and its service token, or clear both fields.");
       return;
     }
     settings.aiEndpoint = endpoint;
     settings.aiToken = token;
+    var previousCoordinates = settings.driveCoordinates || "";
     settings.theme = byId("theme").value;
     settings.place = JSON.parse(byId("place-result").value);
+    settings.stop = JSON.parse(byId("stop-result").value);
+    settings.address = byId("address-query").value.trim() && byId("address-result").value ? JSON.parse(byId("address-result").value) : null;
+    settings.direction = byId("direction-setting").value;
+    settings.inDestinations = byId("in-destinations").value;
+    settings.outDestinations = byId("out-destinations").value;
     settings.showTransit = byId("show-transit").checked;
     settings.showAgenda = byId("show-agenda").checked;
     settings.awake = byId("keep-awake").checked;
     settings.brightness = Number(byId("night-brightness").value);
     settings.demo = byId("prefer-demo").checked;
-    settings.showCommutes = byId("show-commutes").checked;
+    var workChanged = window.dayframeCommutes.saveSettings(settings);
+    settings.driveCoordinates = workChanged && coordinates === previousCoordinates ? "" : coordinates;
     delete settings.trafficKey;
     write("settings", settings);
     resetSources();
     window.dayframeCloseSettings();
     tick(true);
   });
-  function fitNumbersLayout() {
+  function fitTabletLayout() {
     var shell = byId("dashboard-shell");
-    if (settings.layout !== "numbers" || window.innerWidth < 681 || !window.innerHeight) {
+    if (window.innerWidth < 850 || !window.innerHeight) {
       if (shell.style.zoom) shell.style.zoom = "";
       if (shell.style.minHeight) shell.style.minHeight = "";
       return;
@@ -452,9 +680,10 @@
     shell.style.minHeight = "0";
     var viewport = document.documentElement.clientHeight || window.innerHeight;
     var height = shell.getBoundingClientRect().height;
-    var zoom = height > viewport - 2 ? Math.floor((viewport - 2) / height * 1000) / 1000 : 1;
+    var fittedHeight = viewport - 5;
+    var zoom = height > fittedHeight ? Math.floor(fittedHeight / height * 1000) / 1000 : 1;
     shell.style.zoom = String(zoom);
-    shell.style.minHeight = Math.floor((viewport - 2) / zoom) + "px";
+    shell.style.minHeight = Math.floor(fittedHeight / zoom) + "px";
     window.dayframeWeather.redrawTrend();
   }
   function applyLayout() {
@@ -483,10 +712,30 @@
     byId("briefing-overlay").hidden = false;
     byId("close-briefing").focus();
   };
+  byId("day-alert").onclick = byId("briefing").onclick;
   byId("close-briefing").onclick = window.dayframeCloseSettings;
+  byId("open-agenda").onclick = function () {
+    byId("agenda-overlay").hidden = false;
+    byId("close-agenda").focus();
+  };
+  byId("close-agenda").onclick = window.dayframeCloseSettings;
   byId("cancel").onclick = window.dayframeCloseSettings;
-  byId("refresh").onclick = function () { tick(true); };
-  byId("find-place").onclick = searchPlace;
+  byId("refresh").onclick = function () {
+    window.dayframeDrive.refresh(settings, request, new Date(), true, render);
+    tick(true);
+  };
+  window.dayframeRoutingKeyChanged = function (message, changed) {
+    window.dayframeDrive.showKeyStatus(message);
+    if (changed) {
+      window.dayframeDrive.reset();
+      window.dayframeDrive.refresh(settings, request, new Date(), true, render);
+      render();
+    }
+  };
+  byId("find-place").onclick = function () { search("place"); };
+  byId("find-stop").onclick = function () { search("stop"); };
+  byId("find-address").onclick = function () { search("address"); };
+  byId("nearby-stops").onclick = nearbyStops;
   byId("direction-picker").addEventListener("click", function (event) {
     var direction = event.target.getAttribute("data-direction");
     if (!direction) return;
@@ -494,8 +743,10 @@
     write("settings", settings);
     render();
   });
-  byId("place-query").addEventListener("keydown", function (event) {
-    if (event.key === "Enter") { event.preventDefault(); searchPlace(); }
+  ["place", "stop", "address"].forEach(function (kind) {
+    byId(kind + "-query").addEventListener("keydown", function (event) {
+      if (event.key === "Enter") { event.preventDefault(); search(kind); }
+    });
   });
   byId("connect-calendar").onclick = function () { if (android) android.connectCalendar(); };
   byId("fullscreen").hidden = !!android || !(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);

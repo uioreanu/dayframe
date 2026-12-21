@@ -12,3 +12,9 @@ local.properties
 *password.txt
 *.apk
 *.idsig
+
+*.aab
+*.pfx
+routing-seed.txt
+*tomtom*
+*credentials*

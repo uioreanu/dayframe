@@ -2,6 +2,8 @@
 
 import argparse
 import os
+import re
+import shutil
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
@@ -24,6 +26,8 @@ def main():
     parser.add_argument("--tools", required=True, type=Path, help="Android SDK Build Tools 36.0.0 folder")
     parser.add_argument("--jdk", type=Path, help="JDK folder, if the JDK is not already on PATH")
     parser.add_argument("--keystore", type=Path, help="Existing Dayframe signing key for an in-place update")
+    parser.add_argument("--application-id", default="io.github.uioreanu.dayframe", help="Use de.dayframe.dashboard for the original tablet installation")
+    parser.add_argument("--routing-key-file", type=Path, help="Optionally provision a private APK with a TomTom key")
     parser.add_argument("--output", type=Path, default=ROOT / "build" / "Dayframe-dev.apk")
     args = parser.parse_args()
     platform = args.platform.resolve() / "android.jar"
@@ -45,16 +49,24 @@ def main():
     if args.keystore and not key.is_file():
         parser.error("The existing signing key is required to build an in-place update.")
 
-    if args.keystore and not os.getenv("DAYFRAME_KEY_PASSWORD"):
-        parser.error("Set DAYFRAME_KEY_PASSWORD for your signing keystore.")
-    key_password = "env:DAYFRAME_KEY_PASSWORD" if args.keystore else "pass:android"
+    key_password = "env:DAYFRAME_KEY_PASSWORD" if os.getenv("DAYFRAME_KEY_PASSWORD") else "pass:android"
     with TemporaryDirectory(prefix="dayframe-") as directory:
         work = Path(directory)
         assets = MAIN / "assets"
+        if args.routing_key_file:
+            try:
+                token = args.routing_key_file.read_text(encoding="utf-8-sig").strip()
+            except (OSError, UnicodeError):
+                parser.error("Could not read the TomTom key file as UTF-8.")
+            if not re.fullmatch(r"[A-Za-z0-9._~-]{8,100}", token):
+                parser.error("The TomTom key file must contain only the key.")
+            assets = work / "private-assets"
+            shutil.copytree(MAIN / "assets", assets)
+            (assets / "routing-seed.txt").write_text(token, encoding="utf-8")
         manifest = work / "AndroidManifest.xml"
         ET.register_namespace("android", ANDROID_NS)
         tree = ET.parse(MAIN / "AndroidManifest.xml")
-        tree.getroot().set("package", "io.github.uioreanu.dayframe")
+        tree.getroot().set("package", args.application_id)
         tree.write(manifest, encoding="utf-8", xml_declaration=True)
         resources = work / "compiled.zip"
         unsigned = work / "unsigned.apk"
@@ -63,8 +75,8 @@ def main():
         classes.mkdir()
         run(aapt, "compile", "--dir", MAIN / "res", "-o", resources)
         run(aapt, "link", "-o", unsigned, "-I", platform, "--manifest", manifest,
-            "--min-sdk-version", 23, "--target-sdk-version", 36, "--version-code", 11,
-            "--version-name", "3.6", "-A", assets, resources)
+            "--min-sdk-version", 23, "--target-sdk-version", 36, "--version-code", 16,
+            "--version-name", "3.9.1", "-A", assets, resources)
         java_files = sorted((MAIN / "java").rglob("*.java"))
         run(javac, "--release", 8, "-encoding", "UTF-8", "-classpath", platform, "-d", classes, *java_files)
         bytecode = work / "compiled-java.jar"
