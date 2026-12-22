@@ -1,6 +1,6 @@
 ﻿# Dayframe
 
-## Dayframe 3.10.2 · build 19
+## Dayframe 3.10.3 · build 20
 
 Dayframe is a free weather, public transport and calendar dashboard for Android phones and tablets. It keeps both Full and Numbers views, adapts to portrait and landscape, and supports Android 6.0 and newer (API 23+), including the Galaxy Tab A.
 
@@ -14,7 +14,7 @@ Extract the package on the Windows PC that built the existing tablet version. Op
 powershell -NoProfile -ExecutionPolicy Bypass -File .\build-update-windows.ps1
 ```
 
-The script generates `Dayframe-3.10.2.apk` with the original local signing key and SDK. If those files were moved, pass `-PreviousWorkspace` with the old workspace path. Install over the existing Dayframe app to retain its data and settings.
+The script generates `Dayframe-3.10.3.apk` with the original local signing key and SDK. If those files were moved, pass `-PreviousWorkspace` with the old workspace path. Install over the existing Dayframe app to retain its data and settings.
 
 Open `Dayframe-3.9-preview.html` in a browser to try both layouts with sample data. The preview has no Android calendar access.
 
@@ -55,7 +55,7 @@ By default this writes `build/Dayframe-dev.apk` and uses a local development sig
 
 Weather and place search use Open-Meteo. Munich-area departures use the unofficial MVG endpoint and depend on its availability. Check both providers' terms and permitted usage for your intended distribution.
 
-Dayframe reads Android's calendar provider after permission is granted. The calendar provider or app may separately sync with your account. Display settings and recent weather and departure data are stored locally.
+Dayframe reads Android's calendar provider after permission is granted. The calendar provider or app may separately sync with your account. Display settings and recent weather and departure data are stored in the app on the device. If Android Backup is enabled, app settings may be restored from the device's Google account backup. The encrypted TomTom key is excluded.
 
 The browser preview opens with example data, and the Android app starts with live data. The browser has no access to the Android calendar. Live browser transit requests depend on the provider's browser access policy.
 
