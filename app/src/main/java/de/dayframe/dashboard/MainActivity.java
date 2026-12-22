@@ -455,6 +455,10 @@ public final class MainActivity extends Activity {
     }
 
     private final class DashboardBridge {
+        @JavascriptInterface public String getVersionLabel() {
+            return "Dayframe " + BuildConfig.VERSION_NAME + " · build " + BuildConfig.VERSION_CODE;
+        }
+
         @JavascriptInterface public void syncGoogleDrive(String payload) {
             runOnUiThread(() -> authorizeGoogleSync(payload));
         }

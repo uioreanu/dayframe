@@ -31,6 +31,19 @@
   var selected = null;
 
   function option(settings, key) { return settings[key] === undefined ? defaults[key] : settings[key]; }
+  function boardingStop(settings, mode) {
+    var configured = String(option(settings, mode.boarding) || "").trim();
+    return configured || (settings.stop && settings.stop.name) || "";
+  }
+  function boardingLocation(settings, mode, request) {
+    var configured = String(option(settings, mode.boarding) || "").trim();
+    if (configured) return lookup(configured, true, request);
+    var stop = settings.stop;
+    var id = stop && (stop.globalId || stop.id);
+    if (id && stop.name) return Promise.resolve({ globalId: id, name: stop.name,
+      latitude: Number(stop.latitude), longitude: Number(stop.longitude) });
+    return lookup(boardingStop(settings, mode), true, request);
+  }
   function coordinates(place) {
     return place && Number.isFinite(place.latitude) && Number.isFinite(place.longitude);
   }
@@ -137,7 +150,7 @@
   }
   function routeLabel(settings, destination, mode) {
     var lines = mode.key === "walk" ? busLines(settings) : expectedLines(destination, mode, settings);
-    return mode.icon + " " + option(settings, mode.boarding) + " · " + (lines.length ? lines.join("/") : "any route");
+    return mode.icon + " " + boardingStop(settings, mode) + " · " + (lines.length ? lines.join("/") : "any route");
   }
   function departureBoard(stopId, request, now) {
     var entry = departuresByStop[stopId];
@@ -207,7 +220,7 @@
     var required = expectedLines(destination, mode, settings);
     var lines = mode.key === "walk" ? busLines(settings) : expectedLines(destination, mode, settings);
     var place = destinationLookup(settings, destination, request).catch(function () { return null; });
-    var station = lookup(option(settings, mode.boarding), true, request);
+    var station = boardingLocation(settings, mode, request);
     var via = Promise.resolve(null);
     return Promise.all([place, station, via]).then(function (resolved) {
       var end = resolved[0];
@@ -263,7 +276,7 @@
   }
   function refresh(settings, request, now, force, onChange) {
     if (!active(settings) || settings.demo) return;
-    var key = JSON.stringify([settings.address, option(settings, "school"), option(settings, "work"), busLines(settings),
+    var key = JSON.stringify([settings.address, settings.stop, option(settings, "school"), option(settings, "work"), busLines(settings),
       accessModes.map(function (mode) { return [option(settings, mode.boarding), option(settings, mode.minutes)]; })]);
     if (fingerprint !== key) {
       fingerprint = key;
@@ -280,9 +293,10 @@
         if (revision !== generation) return;
         board[id] = { value: value, at: Date.now() };
         onChange();
-      }, function () {
+      }, function (error) {
         if (revision !== generation) return;
-        board[id] = { value: previous.value, at: previous.at, failed: true };
+        board[id] = { value: previous.value, at: previous.at, failed: true,
+          error: error && error.message ? String(error.message).slice(0, 100) : "MVG request failed" };
         onChange();
       });
     }
@@ -335,7 +349,12 @@
     var ride = !nextOnly && !plan.legs.some(function (part) { return part.cancelled; }) && minutes > 0 ? minutes + " min" : "";
     return { text: text, alert: alert, ride: ride, cached: plan.cached };
   }
-  function transitUnavailable(id) { return board[id] && board[id].failed ? "Stop lookup unavailable" : "Checking MVG…"; }
+  function transitUnavailable(id) {
+    var entry = board[id];
+    if (!entry || !entry.failed) return "Checking MVG…";
+    if (entry.error === "Location not found") return "Check the boarding stop in Settings";
+    return "MVG lookup unavailable · tap Refresh to retry";
+  }
   function detail(selection) {
     byId("route-title").textContent = selection.title;
     byId("route-summary").textContent = selection.message;
@@ -434,6 +453,7 @@
           }
         }
         var details = [];
+        if (!plan && board[id] && board[id].failed && board[id].error) details.push("MVG lookup: " + board[id].error);
         if (plan && plan.earlierBoarding) {
           var earlier = plan.earlierBoarding;
           details.push("Earlier " + earlier.line + " at " + datedTime(earlier.depart, now) + " toward " +

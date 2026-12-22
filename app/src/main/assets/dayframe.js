@@ -638,6 +638,7 @@
   function openSettings() {
     window.dayframeCommutes.openSettings(settings);
     window.dayframeDrive.showKeyStatus();
+    byId("app-version").textContent = android && android.getVersionLabel ? android.getVersionLabel() : "Dayframe 3.10.6 · build 23";
     byId("drive-coordinates").value = settings.driveCoordinates || "";
     byId("theme").value = settings.theme;
     byId("show-transit").checked = settings.showTransit;

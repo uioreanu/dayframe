@@ -1,6 +1,6 @@
-# Dayframe 3.10.5 · build 22 — Google Play release preparation
+# Dayframe 3.10.6 · build 23 — Google Play release preparation
 
-Status: signed APK and AAB prepared locally. Not submitted to Google Play.
+Status: source update prepared. Signed APK and AAB not yet built or submitted to Google Play.
 
 ## Store listing copy
 
@@ -20,12 +20,12 @@ Dayframe is free and open source under the MIT license. No ads or in-app purchas
 
 ## Console setup
 
-- Application ID: `io.github.uioreanu.dayframe`. Version name 3.10.5, version code 22; minimum Android 6.0/API 23, target API 36.
+- Application ID: `io.github.uioreanu.dayframe`. Version name 3.10.6, version code 23; minimum Android 6.0/API 23, target API 36.
 - Price: Free. Category suggestion: Weather. No ads, no in-app purchases, no app account/login.
 - Website: https://github.com/uioreanu/dayframe
 - Privacy policy: https://uioreanu.github.io/dayframe/privacy.html
 - Public support email: uioreanu@gmail.com (saved in Play Console).
-- Upload `Dayframe-3.10.5.aab` to internal testing first. Play App Signing now uses the same key as the public GitHub APK, so Play installs can update existing public installs. The legacy tablet application ID and key are separate.
+- Upload `Dayframe-3.10.6.aab` to internal testing first after building and verifying it. Play App Signing now uses the same key as the public GitHub APK, so Play installs can update existing public installs. The legacy tablet application ID and key are separate.
 - Complete identity/account verification, content rating and target-audience questionnaires accurately. Do not select an audience rating without answering the Console questionnaire.
 - Review Data safety for coordinates/address searches, Android account backup of app settings, the optional user initiated Google Drive app-data settings sync, optional calendar-time briefing data and third-party processing. The Drive file contains home/work locations and commute settings; it excludes calendar contents and the TomTom key. Do not claim "no data collected" solely because the app has no analytics. Calendar titles remain local. Confirm applicable ephemeral-processing/service-provider exceptions against the actual deployment and Google's form.
 - Confirm Open-Meteo and MVG usage terms for intended distribution. Free app pricing alone does not establish permission for all service usage.

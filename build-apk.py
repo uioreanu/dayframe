@@ -20,8 +20,8 @@ def main():
     parser.add_argument("--jdk", type=Path, help="JDK folder, if the JDK is not already on PATH")
     parser.add_argument("--keystore", type=Path, help="Existing Dayframe signing key for an in-place update")
     parser.add_argument("--application-id", default="io.github.uioreanu.dayframe")
-    parser.add_argument("--version-code", type=int, default=22)
-    parser.add_argument("--version-name", default="3.10.5")
+    parser.add_argument("--version-code", type=int, default=23)
+    parser.add_argument("--version-name", default="3.10.6")
     parser.add_argument("--output", type=Path, default=ROOT / "build" / "Dayframe-dev.apk")
     args = parser.parse_args()
 

@@ -1,6 +1,6 @@
 ﻿# Dayframe
 
-## Dayframe 3.10.5 · build 22
+## Dayframe 3.10.6 · build 23
 
 Google account sync is optional. Enable it from Settings on each phone or tablet using the same Google account. It stores home/work locations and commute preferences in Dayframe's hidden Drive app-data area. The TomTom key and calendar contents are excluded. Turning the option off stops future sync; remove Dayframe from the Google Account's Drive app connections to delete its app-data folder.
 
@@ -16,13 +16,13 @@ Extract the package on the Windows PC that built the existing tablet version. Op
 powershell -NoProfile -ExecutionPolicy Bypass -File .\build-update-windows.ps1
 ```
 
-The script generates `Dayframe-3.10.5.apk` with the original local signing key and SDK. If those files were moved, pass `-PreviousWorkspace` with the old workspace path. Install over the existing Dayframe app to retain its data and settings.
+The script generates `Dayframe-3.10.6.apk` with the original local signing key and SDK. If those files were moved, pass `-PreviousWorkspace` with the old workspace path. Install over the existing Dayframe app to retain its data and settings.
 
 Open `Dayframe-3.9-preview.html` in a browser to try both layouts with sample data. The preview has no Android calendar access.
 
 ### Settings and public transport
 
-Set your weather location and departure stop in Settings. You can search for an address to find nearby stops. Enter your own commute destinations, boarding stops, optional route numbers and first-mile access times. These fields start blank. MVG receives coordinates for transit routing. Example mode uses simulated trips.
+Set your weather location and departure stop in Settings. You can search for an address to find nearby stops. Enter your own commute destinations, boarding stops, optional route numbers and first-mile access times. If a boarding-stop override is blank, routes use the selected departure stop. MVG receives coordinates for transit routing. Example mode uses simulated trips.
 
 Commute rows show boarding times, reported delays and trip details when available. Tap a row to inspect its legs. A row marked “first leg only” does not guarantee a connection to the destination.
 
