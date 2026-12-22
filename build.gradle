@@ -1,3 +1,21 @@
 plugins {
-    id 'com.android.application' version '8.13.2' apply false
+    id 'com.android.application'
+}
+
+android {
+    namespace 'de.dayframe.dashboard'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId providers.gradleProperty('dayframeApplicationId').getOrElse('io.github.uioreanu.dayframe')
+        minSdk 23
+        targetSdk 36
+        versionCode 18
+        versionName '3.10.1'
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
 }
