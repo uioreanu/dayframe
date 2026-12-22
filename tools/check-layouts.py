@@ -35,7 +35,7 @@ with sync_playwright() as pw:
             page.locator('#configure').click()
             if page.locator('details.route-settings').get_attribute('open') is None:
                 page.get_by_text('Boarding stops and access times', exact=True).click()
-            page.locator('#[route removed]-boarding').fill('[private stop removed]')
+            page.locator('#bike-a-boarding').fill('Central station')
             page.locator('#cancel').click()
             page.locator('#open-privacy').click()
             assert page.locator('#privacy-overlay').is_visible()

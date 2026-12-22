@@ -503,7 +503,7 @@ body[data-theme="ink"] .symbol,body[data-theme="ink"] .current-weather-icon{filt
     <div class="search-row"><input id="address-query" placeholder="Street, number, postcode, Munich" autocomplete="off" maxlength="160"><button type="button" class="link-button" id="find-address">Find address</button></div>
     <select id="address-result" aria-label="Choose matching address"></select>
     <button type="button" class="link-button" id="nearby-stops">Use address to find stops</button>
-    <div class="search-row"><input id="stop-query" aria-label="Search stop" placeholder="e.g. [private stop removed]" autocomplete="off"><button type="button" class="link-button" id="find-stop">Find stop</button></div>
+    <div class="search-row"><input id="stop-query" aria-label="Search stop" placeholder="e.g. central station" autocomplete="off"><button type="button" class="link-button" id="find-stop">Find stop</button></div>
     <select id="stop-result" aria-label="Choose transit stop"></select>
     <label for="direction-setting">Default departure direction</label>
     <select id="direction-setting"><option value="all">Both directions</option><option value="in">Inner city</option><option value="out">Outer city</option></select>
@@ -526,9 +526,9 @@ body[data-theme="ink"] .symbol,body[data-theme="ink"] .current-weather-icon{filt
     <details class="route-settings">
       <summary>Boarding stops and access times</summary>
       <div class="wide-inputs">
-        <div><label for="walk-boarding">Walk to bus stop</label><input id="walk-boarding" maxlength="100"><label for="walk-lines">Bus lines (comma separated)</label><input id="walk-lines" maxlength="80" placeholder="[route removed]"><label for="walk-minutes">Walk minutes</label><input id="walk-minutes" type="number" min="1" max="90" placeholder="Estimate"></div>
-        <div><label for="[route removed]-boarding">Bike to [route removed]</label><input id="[route removed]-boarding" maxlength="100"><label for="[route removed]-minutes">Bike minutes to [route removed]</label><input id="[route removed]-minutes" type="number" min="1" max="90" placeholder="Estimate"></div>
-        <div><label for="[route removed]-boarding">Bike to [route removed]</label><input id="[route removed]-boarding" maxlength="100"><label for="[route removed]-minutes">Bike minutes to [route removed]</label><input id="[route removed]-minutes" type="number" min="1" max="90" placeholder="Estimate"></div>
+        <div><label for="walk-boarding">Walk to bus stop</label><input id="walk-boarding" maxlength="100"><label for="walk-lines">Bus lines (comma separated, optional)</label><input id="walk-lines" maxlength="80"><label for="walk-minutes">Walk minutes</label><input id="walk-minutes" type="number" min="1" max="90" placeholder="Estimate"></div>
+        <div><label for="bike-a-boarding">Bike access stop A</label><input id="bike-a-boarding" maxlength="100"><label for="bike-a-minutes">Bike minutes to stop A</label><input id="bike-a-minutes" type="number" min="1" max="90" placeholder="Estimate"></div>
+        <div><label for="bike-b-boarding">Bike access stop B</label><input id="bike-b-boarding" maxlength="100"><label for="bike-b-minutes">Bike minutes to stop B</label><input id="bike-b-minutes" type="number" min="1" max="90" placeholder="Estimate"></div>
       </div>
       <p>Home and destination coordinates go to MVG to calculate public transport trips.</p>
     </details>

@@ -4,26 +4,23 @@
   var minute = 60000;
   var defaults = {
     showCommutes: true,
-    school: "[private address removed]
-
-    work: "[private workplace removed], Dornach, Aschheim",
-    walkBoarding: "[private stop removed]", walkLines: "[route removed]", [route removed]Boarding: "[private stop removed]",
-    [route removed]Boarding: "[private stop removed]"
+    school: "", work: "", walkBoarding: "", walkLines: "",
+    bikeABoarding: "", bikeBBoarding: ""
   };
   var accessModes = [
-    { key: "walk", icon: "🚶", label: "Walk", line: "[route removed]", boarding: "walkBoarding", minutes: "walkMinutes", speed: 4.5 },
-    { key: "[route removed]", icon: "🚲", label: "Bike", line: "[route removed]", boarding: "[route removed]Boarding", minutes: "[route removed]Minutes", speed: 15 },
-    { key: "[route removed]", icon: "🚲", label: "Bike", line: "[route removed]", boarding: "[route removed]Boarding", minutes: "[route removed]Minutes", speed: 15 }
+    { key: "walk", icon: "🚶", label: "Walk", line: "", boarding: "walkBoarding", minutes: "walkMinutes", speed: 4.5 },
+    { key: "bikeA", icon: "🚲", label: "Bike", line: "", boarding: "bikeABoarding", minutes: "bikeAMinutes", speed: 15 },
+    { key: "bikeB", icon: "🚲", label: "Bike", line: "", boarding: "bikeBBoarding", minutes: "bikeBMinutes", speed: 15 }
   ];
   var destinations = [
-    { key: "school", icon: "🎓", label: "School", name: "[private destination removed]" },
-    { key: "work", icon: "💼", label: "Work", name: "[private employer removed]" }
+    { key: "school", icon: "🎓", label: "School", name: "School" },
+    { key: "work", icon: "💼", label: "Work", name: "Work" }
   ];
   var settingsFields = {
     "school-destination": "school", "work-destination": "work",
     "school-name": "schoolName", "work-name": "workName",
-    "walk-boarding": "walkBoarding", "[route removed]-boarding": "[route removed]Boarding", "[route removed]-boarding": "[route removed]Boarding", "walk-lines": "walkLines",
-    "walk-minutes": "walkMinutes", "[route removed]-minutes": "[route removed]Minutes", "[route removed]-minutes": "[route removed]Minutes"
+    "walk-boarding": "walkBoarding", "bike-a-boarding": "bikeABoarding", "bike-b-boarding": "bikeBBoarding", "walk-lines": "walkLines",
+    "walk-minutes": "walkMinutes", "bike-a-minutes": "bikeAMinutes", "bike-b-minutes": "bikeBMinutes"
   };
   var locations = {};
   var departuresByStop = {};
@@ -132,18 +129,15 @@
     return normal(option(settings, destination.key)) === normal(defaults[destination.key]);
   }
   function expectedLines(destination, mode, settings) {
-    if (settings && !usesDefaultDestination(settings, destination)) return [mode.line];
-    if (mode.key === "[route removed]") return [mode.line];
-    if (destination.key === "work") return mode.key === "walk" ? ["[route removed]", "[route removed]"] : ["[route removed]", "[route removed]", "[route removed]"];
-    return mode.key === "walk" ? ["[route removed]", "[route removed]"] : ["[route removed]"];
+    return mode.line ? [mode.line] : [];
   }
   function busLines(settings) {
     var lines = option(settings, "walkLines").split(/[\s,;/]+/).filter(Boolean);
-    return lines.length ? lines.map(function (line) { return line.toUpperCase(); }) : [defaults.walkLines];
+    return lines.map(function (line) { return line.toUpperCase(); });
   }
   function routeLabel(settings, destination, mode) {
-    if (mode.key === "walk") return mode.icon + " " + option(settings, mode.boarding) + " · " + busLines(settings).join("/");
-    return mode.icon + " " + option(settings, mode.boarding) + " · " + expectedLines(destination, mode, settings).join(" → ");
+    var lines = mode.key === "walk" ? busLines(settings) : expectedLines(destination, mode, settings);
+    return mode.icon + " " + option(settings, mode.boarding) + " · " + (lines.length ? lines.join("/") : "any route");
   }
   function departureBoard(stopId, request, now) {
     var entry = departuresByStop[stopId];
@@ -156,7 +150,7 @@
   function nextBoarding(start, lines, request, ready, now, direction) {
     return departureBoard(start.globalId, request, now).then(function (rows) {
       var departures = (Array.isArray(rows) ? rows : []).filter(function (row) {
-        return !row.cancelled && lines.indexOf(String(row.label || row.line).replace(/\s+/g, "").toUpperCase()) >= 0 &&
+        return !row.cancelled && (!lines.length || lines.indexOf(String(row.label || row.line).replace(/\s+/g, "").toUpperCase()) >= 0) &&
           (!direction || normal(row.destination) === normal(direction));
       }).map(function (row) {
         var planned = timestamp(row.plannedDepartureTime);
@@ -207,26 +201,14 @@
   }
   function destinationLookup(settings, destination, request) {
     var address = option(settings, destination.key);
-    if (destination.key !== "work" || normal(address) !== normal(defaults.work)) {
-      return lookup(address, false, request);
-    }
-    return lookup("[private workplace removed], Aschheim", false, request).catch(function () {
-      return lookup("[private workplace removed], Dornach", false, request);
-    }).catch(function () {
-      return lookup("[private workplace removed], Dornach", true, request);
-    });
+    return address ? lookup(address, false, request) : Promise.resolve(null);
   }
   function transit(settings, destination, mode, request, now) {
     var required = expectedLines(destination, mode, settings);
-    var lines = mode.key === "walk" ? busLines(settings) : [mode.line];
+    var lines = mode.key === "walk" ? busLines(settings) : expectedLines(destination, mode, settings);
     var place = destinationLookup(settings, destination, request).catch(function () { return null; });
     var station = lookup(option(settings, mode.boarding), true, request);
-    var viaName = "";
-    if (usesDefaultDestination(settings, destination)) {
-      if (mode.key === "walk" && lines.length === 1 && lines[0] === "[route removed]") viaName = "[private stop removed]";
-      else if (destination.key === "work" && mode.key === "[route removed]") viaName = "[private route removed]";
-    }
-    var via = viaName ? lookup(viaName, true, request).catch(function () { return null; }) : Promise.resolve(null);
+    var via = Promise.resolve(null);
     return Promise.all([place, station, via]).then(function (resolved) {
       var end = resolved[0];
       var start = resolved[1];
@@ -246,7 +228,7 @@
         return request("routes", parameters).then(function (values) {
           if (!Array.isArray(values)) throw new Error("MVG connection service unavailable");
           return values.map(routePlan).filter(function (plan) {
-            return plan.legs[0] && lines.indexOf(plan.legs[0].line.toUpperCase()) >= 0 && plan.legs[0].depart >= ready - 30000;
+            return plan.legs[0] && (!lines.length || lines.indexOf(plan.legs[0].line.toUpperCase()) >= 0) && plan.legs[0].depart >= ready - 30000;
           });
         });
       }
@@ -270,7 +252,6 @@
         if (!usesDefaultDestination(settings, destination)) best.alternative = best.legs.length > 1;
         best.duration = best.arrive > best.legs[0].depart ? best.arrive - best.legs[0].depart : null;
         return fillFirstLegDelay(best, start, request, now).then(function (plan) {
-          if (mode.key === "[route removed]") return plan;
           var first = plan.legs[0];
           return nextBoarding(start, [first.line.toUpperCase()], request, ready, now, first.direction).then(function (next) {
             if (next && next.depart < first.depart - minute) plan.earlierBoarding = next;
@@ -316,13 +297,13 @@
   }
   function sample(destination, mode, now) {
     var expected = expectedLines(destination, mode);
-    var offset = { [route removed]: 13, [route removed]: 17, walk: 10 }[mode.key];
-    var legs = expected.map(function (line, index) {
+    var offset = { bikeA: 13, bikeB: 17, walk: 10 }[mode.key];
+    var lines = expected.length ? expected : [mode.key === "walk" ? "12" : "10"];
+    var legs = lines.map(function (line, index) {
       return { line: line, from: index ? "Transfer stop" : defaults[mode.boarding], to: index ? destination.name : "Next stop",
-        depart: now + (offset + 14 * index) * minute, delay: line === "[route removed]" ? 6 : line === "[route removed]" ? 3 : line === "[route removed]" ? 0 : null };
+        depart: now + (offset + 14 * index) * minute, delay: index ? 3 : 0 };
     });
-    var duration = destination.key === "work" ? (mode.key === "[route removed]" ? 39 : mode.key === "[route removed]" ? 40 : 52) :
-      (mode.key === "[route removed]" ? 19 : mode.key === "[route removed]" ? 21 : 30);
+    var duration = destination.key === "work" ? 45 : 25;
     return { legs: legs, arrive: now + (offset + duration) * minute,
       boarding: defaults[mode.boarding], access: { minutes: 8, estimated: true } };
   }
@@ -410,7 +391,7 @@
     if (!show) return false;
     byId("stop-name").textContent = settings.demo ? "Example" : "From home";
     var signature = JSON.stringify([Math.floor(now / minute), settings.demo, settings.school, settings.work, settings.schoolName, settings.workName,
-      settings.walkBoarding, settings.[route removed]Boarding, settings.[route removed]Boarding, settings.walkLines, settings.layout, board]);
+      settings.walkBoarding, settings.bikeABoarding, settings.bikeBBoarding, settings.walkLines, settings.layout, board]);
     if (root.routeSignature === signature) return true;
     root.routeSignature = signature;
     root.textContent = "";
@@ -483,13 +464,7 @@
     active: active, refresh: refresh, render: render, close: close,
     workLocation: function (settings, request) {
       var work = option(settings, "work");
-      var guess = normal(work) === normal(defaults.work) ? "[private workplace removed], Aschheim" : work;
-      return lookup(guess, false, request).catch(function () {
-        if (guess === work) throw new Error("Work address not found");
-        return lookup("[private workplace removed], Dornach", false, request).catch(function () {
-          throw new Error("Work address not found");
-        });
-      });
+      return work ? lookup(work, false, request) : Promise.reject(new Error("Work address not found"));
     },
     cancellation: function (settings, now) {
       if (!active(settings) || settings.demo) return "";

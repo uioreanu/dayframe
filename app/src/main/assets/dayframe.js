@@ -6,7 +6,7 @@
   var minute = 60000;
   var defaultPlace = { name: "Munich", latitude: 48.10, longitude: 11.53 };
   var settings = read("settings") || {
-    theme: "auto", place: defaultPlace, stop: { name: "[private stop removed]", id: "" },
+    theme: "auto", place: defaultPlace, stop: { name: "München Hbf", id: "" },
     showTransit: true, showAgenda: true, awake: true, brightness: 25, demo: preview
   };
   var sources = {};
@@ -291,9 +291,9 @@
   }
   function demoTransit(now) {
     return { rows: [
-      { line: "[route removed]", mode: "SBAHN", destination: "Wolfratshausen", delay: 0, realtime: true, demoDirection: "out" },
+      { line: "10", mode: "SBAHN", destination: "Regional destination", delay: 0, realtime: true, demoDirection: "out" },
       { line: "134", mode: "BUS", destination: "Fürstenried West", delay: 2, realtime: true, demoDirection: "out" },
-      { line: "[route removed]", mode: "SBAHN", destination: "München Hbf", delay: 0, realtime: true, demoDirection: "in" },
+      { line: "10", mode: "SBAHN", destination: "Central station", delay: 0, realtime: true, demoDirection: "in" },
       { line: "63", mode: "BUS", destination: "Rotkreuzplatz", cancelled: true, demoDirection: "in" }
     ].map(function (row, index) {
       row.time = +now + [4, 9, 13, 18][index] * minute;

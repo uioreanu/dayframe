@@ -4,7 +4,7 @@
 
 ## Dayframe 3.10.1 · build 18
 
-Free for Android phones and tablets, with source under the MIT license. No ads or in-app purchases. Both Full and Numbers views adapt to phone portrait and tablet landscape. Phone controls have larger touch targets, the daily forecast scrolls horizontally, and journeys and traffic stack into readable rows. [route removed] remains; the mistaken S3 option is removed.
+Free for Android phones and tablets, with source under the MIT license. No ads or in-app purchases. Both Full and Numbers views adapt to phone portrait and tablet landscape. Phone controls have larger touch targets, the daily forecast scrolls horizontally, and journeys and traffic stack into readable rows. Configure your own stops and commute routes in Settings.
 
 [Download the phone and tablet APK](https://github.com/uioreanu/dayframe/releases/download/v3.10.1/Dayframe-3.10.1-public.apk). Install over an existing public version to retain settings. For the original private tablet installation, use [the legacy tablet update](https://github.com/uioreanu/dayframe/releases/download/v3.10.1/Dayframe-3.10.1.apk) instead, without uninstalling.
 
