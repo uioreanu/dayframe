@@ -46,6 +46,43 @@
     try { localStorage.setItem("dayframe." + key, JSON.stringify(value)); }
     catch (error) { /* The display still works when storage is denied. */ }
   }
+  var googleSyncFields = ["address", "stop", "direction", "inDestinations", "outDestinations",
+    "school", "work", "schoolName", "workName", "walkBoarding", "walkLines", "walkMinutes",
+    "bikeABoarding", "bikeBBoarding", "bikeAMinutes", "bikeBMinutes", "driveCoordinates"];
+  function googleSyncSettings(source) {
+    var result = {};
+    googleSyncFields.forEach(function (key) {
+      if (source[key] !== undefined) result[key] = source[key];
+    });
+    return result;
+  }
+  function syncGoogleAccount() {
+    if (!android || !android.syncGoogleDrive) {
+      say("google-sync-status", "Google account sync is available in the Android app.");
+      return;
+    }
+    say("google-sync-status", "Connecting to Google Drive…");
+    android.syncGoogleDrive(JSON.stringify({ schemaVersion: 1,
+      updatedAt: Number(settings.driveSyncUpdatedAt) || 0, settings: googleSyncSettings(settings) }));
+  }
+  window.dayframeGoogleSyncResult = function (result) {
+    if (!result || !result.ok) {
+      say("google-sync-status", result && result.message ? result.message : "Google account sync failed. Try again.");
+      return;
+    }
+    var wasOpen = !byId("settings-overlay").hidden;
+    var remote = result.settings || {};
+    googleSyncFields.forEach(function (key) {
+      if (remote[key] !== undefined) settings[key] = remote[key];
+    });
+    settings.driveSyncEnabled = true;
+    settings.driveSyncUpdatedAt = Number(result.updatedAt) || Date.now();
+    write("settings", settings);
+    resetSources();
+    tick(true);
+    if (wasOpen) openSettings();
+    say("google-sync-status", result.message || "Google account settings are synced.");
+  };
   function node(tag, name, value) {
     var element = document.createElement(tag);
     if (name) element.className = name;
@@ -411,7 +448,6 @@
     calendar = result;
     render();
   };
-  window.dayframeResume = function () { tick(true); };
   function renderEvents(now) {
     var list = byId("events");
     list.textContent = "";
@@ -611,6 +647,7 @@
     byId("prefer-demo").checked = settings.demo;
     byId("ai-endpoint").value = settings.aiEndpoint || "";
     byId("ai-token").value = settings.aiToken || "";
+    byId("google-sync-enabled").checked = Boolean(settings.driveSyncEnabled);
     byId("place-query").value = "";
     byId("stop-query").value = "";
     byId("address-query").value = settings.address ? settings.address.name + (settings.address.detail ? ", " + settings.address.detail : "") : "";
@@ -623,6 +660,7 @@
     options("stop-result", [settings.stop], "stop-query");
     options("address-result", settings.address ? [settings.address] : [], "address-query");
     say("settings-status", "");
+    say("google-sync-status", settings.driveSyncEnabled ? "Google account sync is on." : "Not connected.");
     byId("settings-overlay").hidden = false;
     byId("theme").focus();
   }
@@ -653,8 +691,16 @@
     byId("configure").focus();
     return true;
   };
+  var forceGoogleSync = false;
+  byId("google-sync-now").onclick = function () {
+    forceGoogleSync = true;
+    byId("google-sync-enabled").checked = true;
+    byId("settings").requestSubmit();
+  };
   byId("settings").addEventListener("submit", function (event) {
     event.preventDefault();
+    var previousSyncSettings = JSON.stringify(googleSyncSettings(settings));
+    var wasSyncEnabled = Boolean(settings.driveSyncEnabled);
     var endpoint = byId("ai-endpoint").value.trim();
     var token = byId("ai-token").value.trim();
     var coordinates = byId("drive-coordinates").value.trim();
@@ -683,11 +729,16 @@
     settings.demo = byId("prefer-demo").checked;
     var workChanged = window.dayframeCommutes.saveSettings(settings);
     settings.driveCoordinates = workChanged && coordinates === previousCoordinates ? "" : coordinates;
+    settings.driveSyncEnabled = byId("google-sync-enabled").checked;
+    var syncChanged = previousSyncSettings !== JSON.stringify(googleSyncSettings(settings));
+    if (settings.driveSyncEnabled && wasSyncEnabled && syncChanged) settings.driveSyncUpdatedAt = Date.now();
     delete settings.trafficKey;
     write("settings", settings);
     resetSources();
     window.dayframeCloseSettings();
     tick(true);
+    if (settings.driveSyncEnabled && (syncChanged || !wasSyncEnabled || forceGoogleSync)) syncGoogleAccount();
+    forceGoogleSync = false;
   });
   function fitTabletLayout() {
     var shell = byId("dashboard-shell");
@@ -786,14 +837,22 @@
   };
   document.addEventListener("keydown", function (event) { if (event.key === "Escape") window.dayframeCloseSettings(); });
   document.addEventListener("visibilitychange", function () { tick(!document.hidden); });
-  window.addEventListener("online", function () { tick(true); });
+  window.addEventListener("online", function () {
+    tick(true);
+    if (settings.driveSyncEnabled) syncGoogleAccount();
+  });
   window.addEventListener("offline", render);
   var resizeTimer;
   window.addEventListener("resize", function () {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(render, 150);
   });
+  window.dayframeResume = function () {
+    tick(true);
+    if (settings.driveSyncEnabled) syncGoogleAccount();
+  };
   resetSources();
   tick(true);
+  setTimeout(function () { if (settings.driveSyncEnabled) syncGoogleAccount(); }, 1200);
   setInterval(function () { tick(false); }, 10000);
 }());

@@ -1,6 +1,8 @@
 ﻿# Dayframe
 
-## Dayframe 3.10.4 · build 21
+## Dayframe 3.10.5 · build 22
+
+Google account sync is optional. Enable it from Settings on each phone or tablet using the same Google account. It stores home/work locations and commute preferences in Dayframe's hidden Drive app-data area. The TomTom key and calendar contents are excluded. Turning the option off stops future sync; remove Dayframe from the Google Account's Drive app connections to delete its app-data folder.
 
 Dayframe is a free weather, public transport and calendar dashboard for Android phones and tablets. It keeps both Full and Numbers views, adapts to portrait and landscape, and supports Android 6.0 and newer (API 23+), including the Galaxy Tab A.
 
@@ -14,7 +16,7 @@ Extract the package on the Windows PC that built the existing tablet version. Op
 powershell -NoProfile -ExecutionPolicy Bypass -File .\build-update-windows.ps1
 ```
 
-The script generates `Dayframe-3.10.4.apk` with the original local signing key and SDK. If those files were moved, pass `-PreviousWorkspace` with the old workspace path. Install over the existing Dayframe app to retain its data and settings.
+The script generates `Dayframe-3.10.5.apk` with the original local signing key and SDK. If those files were moved, pass `-PreviousWorkspace` with the old workspace path. Install over the existing Dayframe app to retain its data and settings.
 
 Open `Dayframe-3.9-preview.html` in a browser to try both layouts with sample data. The preview has no Android calendar access.
 

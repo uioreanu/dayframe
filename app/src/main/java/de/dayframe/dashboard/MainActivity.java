@@ -21,6 +21,12 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import com.google.android.gms.auth.api.identity.AuthorizationRequest;
+import com.google.android.gms.auth.api.identity.AuthorizationResult;
+import com.google.android.gms.auth.api.identity.Identity;
+import com.google.android.gms.common.api.ApiException;
+import com.google.android.gms.common.api.Scope;
+
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -31,6 +37,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.KeyStore;
@@ -52,11 +59,16 @@ public final class MainActivity extends Activity {
     private static final String HOME = "https://" + APP_HOST + "/index.html";
     private static final int CALENDAR_PERMISSION = 1;
     private static final int ROUTING_KEY_IMPORT = 2;
+    private static final int GOOGLE_DRIVE_AUTH = 3;
+    private static final String GOOGLE_DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.appdata";
+    private static final String GOOGLE_DRIVE_FILE = "dayframe-settings.json";
     private static final String ROUTING_KEY_ALIAS = "dayframe.routing";
     private static final int MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
     private final ExecutorService calendarExecutor = Executors.newSingleThreadExecutor();
+    private final ExecutorService driveExecutor = Executors.newSingleThreadExecutor();
     private final AtomicBoolean calendarLoading = new AtomicBoolean();
     private WebView webView;
+    private String pendingDrivePayload;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -129,6 +141,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         calendarExecutor.shutdownNow();
+        driveExecutor.shutdownNow();
         if (webView != null) {
             setContentView(new View(this));
             webView.destroy();
@@ -173,6 +186,190 @@ public final class MainActivity extends Activity {
         });
     }
 
+    private void authorizeGoogleSync(String payload) {
+        if (payload == null || payload.length() > 32768) {
+            reportGoogleSync(false, "The settings file is too large to sync.", null, 0);
+            return;
+        }
+        try {
+            JSONObject source = new JSONObject(payload);
+            if (source.optInt("schemaVersion", 0) != 1 || !(source.opt("settings") instanceof JSONObject)) {
+                reportGoogleSync(false, "The settings file format is not supported.", null, 0);
+                return;
+            }
+            JSONObject clean = new JSONObject();
+            clean.put("schemaVersion", 1);
+            clean.put("updatedAt", Math.max(0, source.optLong("updatedAt", 0)));
+            JSONObject incoming = source.getJSONObject("settings");
+            JSONObject settings = new JSONObject();
+            String[] allowed = {"address", "stop", "direction", "inDestinations", "outDestinations",
+                "school", "work", "schoolName", "workName", "walkBoarding", "walkLines", "walkMinutes",
+                "bikeABoarding", "bikeBBoarding", "bikeAMinutes", "bikeBMinutes", "driveCoordinates"};
+            for (String key : allowed) if (incoming.has(key)) settings.put(key, incoming.get(key));
+            clean.put("settings", settings);
+            pendingDrivePayload = clean.toString();
+
+            AuthorizationRequest request = AuthorizationRequest.builder()
+                .setRequestedScopes(Collections.singletonList(new Scope(GOOGLE_DRIVE_SCOPE)))
+                .build();
+            Identity.getAuthorizationClient(this).authorize(request)
+                .addOnSuccessListener(this, this::finishGoogleAuthorization)
+                .addOnFailureListener(this, error -> {
+                    pendingDrivePayload = null;
+                    reportGoogleSync(false, "Could not connect to your Google account. Check Google Play services and try again.", null, 0);
+                });
+        } catch (JSONException | RuntimeException error) {
+            pendingDrivePayload = null;
+            reportGoogleSync(false, "Could not prepare the settings for Google Drive.", null, 0);
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void finishGoogleAuthorization(AuthorizationResult authorization) {
+        if (authorization == null) {
+            pendingDrivePayload = null;
+            reportGoogleSync(false, "Google account authorization failed. Try again.", null, 0);
+            return;
+        }
+        if (authorization.hasResolution()) {
+            try {
+                startIntentSenderForResult(authorization.getPendingIntent().getIntentSender(),
+                    GOOGLE_DRIVE_AUTH, null, 0, 0, 0);
+            } catch (android.content.IntentSender.SendIntentException error) {
+                pendingDrivePayload = null;
+                reportGoogleSync(false, "Google could not open the account authorization screen.", null, 0);
+            }
+            return;
+        }
+        String accessToken = authorization.getAccessToken();
+        String payload = pendingDrivePayload;
+        pendingDrivePayload = null;
+        if (accessToken == null || payload == null) {
+            reportGoogleSync(false, "Google did not provide Drive access. Try again.", null, 0);
+            return;
+        }
+        driveExecutor.execute(() -> performGoogleDriveSync(accessToken, payload));
+    }
+
+    private void performGoogleDriveSync(String accessToken, String payload) {
+        try {
+            JSONObject local = new JSONObject(payload);
+            String query = "name = '" + GOOGLE_DRIVE_FILE + "' and trashed = false";
+            String listUrl = "https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q="
+                + URLEncoder.encode(query, "UTF-8") + "&fields=files%28id%2Cname%2CmodifiedTime%29";
+            JSONObject listing = new JSONObject(new String(driveRequest(accessToken, "GET", listUrl, null), StandardCharsets.UTF_8));
+            JSONArray files = listing.optJSONArray("files");
+            JSONObject chosen;
+            String message;
+            if (files == null || files.length() == 0) {
+                long updatedAt = Math.max(System.currentTimeMillis(), local.optLong("updatedAt", 0));
+                local.put("updatedAt", updatedAt);
+                createGoogleDriveFile(accessToken, local);
+                chosen = local;
+                message = "Settings saved to your Google account.";
+            } else {
+                String fileId = files.getJSONObject(0).getString("id");
+                String fileUrl = "https://www.googleapis.com/drive/v3/files/" + fileId + "?alt=media";
+                JSONObject remote = new JSONObject(new String(driveRequest(accessToken, "GET", fileUrl, null), StandardCharsets.UTF_8));
+                if (remote.optInt("schemaVersion", 0) != 1 || !(remote.opt("settings") instanceof JSONObject)) {
+                    throw new IOException("The Google Drive settings file has an unsupported format.");
+                }
+                if (local.optLong("updatedAt", 0) > remote.optLong("updatedAt", 0)) {
+                    updateGoogleDriveFile(accessToken, fileId, local);
+                    chosen = local;
+                    message = "Settings synced to your Google account.";
+                } else {
+                    chosen = remote;
+                    message = "Settings synced from your Google account.";
+                }
+            }
+            JSONObject result = new JSONObject();
+            result.put("settings", chosen.getJSONObject("settings"));
+            long updatedAt = chosen.optLong("updatedAt", System.currentTimeMillis());
+            result.put("updatedAt", updatedAt);
+            runOnUiThread(() -> reportGoogleSync(true, message, result.optJSONObject("settings"), updatedAt));
+        } catch (IOException | JSONException | RuntimeException error) {
+            runOnUiThread(() -> reportGoogleSync(false,
+                "Google Drive sync failed. Check your connection and try again.", null, 0));
+        }
+    }
+
+    private void createGoogleDriveFile(String accessToken, JSONObject contents) throws IOException, JSONException {
+        String boundary = "dayframe" + Long.toHexString(System.currentTimeMillis());
+        JSONObject metadata = new JSONObject();
+        metadata.put("name", GOOGLE_DRIVE_FILE);
+        metadata.put("parents", new JSONArray().put("appDataFolder"));
+        String body = "--" + boundary + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"
+            + metadata + "\r\n--" + boundary + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"
+            + contents + "\r\n--" + boundary + "--\r\n";
+        String url = "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id";
+        driveRequest(accessToken, "POST", url, "multipart/related; boundary=" + boundary, body.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private void updateGoogleDriveFile(String accessToken, String fileId, JSONObject contents) throws IOException {
+        String url = "https://www.googleapis.com/upload/drive/v3/files/" + fileId + "?uploadType=media";
+        driveRequest(accessToken, "POST", url, "application/json; charset=UTF-8",
+            contents.toString().getBytes(StandardCharsets.UTF_8), true);
+    }
+
+    private byte[] driveRequest(String token, String method, String url, String contentType) throws IOException {
+        return driveRequest(token, method, url, contentType, null, false);
+    }
+
+    private byte[] driveRequest(String token, String method, String url, String contentType, byte[] body) throws IOException {
+        return driveRequest(token, method, url, contentType, body, false);
+    }
+
+    private byte[] driveRequest(String token, String method, String url, String contentType,
+                                byte[] body, boolean patchOverride) throws IOException {
+        HttpURLConnection connection = null;
+        try {
+            connection = (HttpURLConnection) new URL(url).openConnection();
+            connection.setInstanceFollowRedirects(false);
+            connection.setConnectTimeout(10000);
+            connection.setReadTimeout(15000);
+            connection.setRequestMethod(method);
+            connection.setRequestProperty("Authorization", "Bearer " + token);
+            connection.setRequestProperty("Accept", "application/json");
+            connection.setRequestProperty("User-Agent", "Dayframe/3.10 Android");
+            if (patchOverride) connection.setRequestProperty("X-HTTP-Method-Override", "PATCH");
+            if (body != null) {
+                connection.setDoOutput(true);
+                connection.setRequestProperty("Content-Type", contentType);
+                connection.setFixedLengthStreamingMode(body.length);
+                try (java.io.OutputStream output = connection.getOutputStream()) { output.write(body); }
+            }
+            int status = connection.getResponseCode();
+            if (status < 200 || status >= 300) throw new IOException("Google Drive returned HTTP " + status);
+            try (InputStream input = connection.getInputStream(); ByteArrayOutputStream bytes = new ByteArrayOutputStream()) {
+                byte[] buffer = new byte[4096];
+                int count;
+                while ((count = input.read(buffer)) != -1) {
+                    if (bytes.size() + count > 32768) throw new IOException("Google Drive settings file is too large.");
+                    bytes.write(buffer, 0, count);
+                }
+                return bytes.toByteArray();
+            }
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
+    }
+
+    private void reportGoogleSync(boolean ok, String message, JSONObject settings, long updatedAt) {
+        if (isDestroyed()) return;
+        JSONObject result = new JSONObject();
+        try {
+            result.put("ok", ok);
+            result.put("message", message);
+            result.put("updatedAt", updatedAt);
+            if (settings != null) result.put("settings", settings);
+        } catch (JSONException impossible) {
+            throw new IllegalStateException(impossible);
+        }
+        script("window.dayframeGoogleSyncResult && window.dayframeGoogleSyncResult(JSON.parse("
+            + JSONObject.quote(result.toString()) + "))");
+    }
+
     private SecretKey routingStorageKey(boolean create) throws GeneralSecurityException, IOException {
         KeyStore store = KeyStore.getInstance("AndroidKeyStore");
         store.load(null);
@@ -213,6 +410,22 @@ public final class MainActivity extends Activity {
     @SuppressWarnings("deprecation")
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent result) {
         super.onActivityResult(requestCode, resultCode, result);
+        if (requestCode == GOOGLE_DRIVE_AUTH) {
+            if (resultCode != RESULT_OK || result == null) {
+                pendingDrivePayload = null;
+                reportGoogleSync(false, "Google account authorization was cancelled.", null, 0);
+                return;
+            }
+            try {
+                AuthorizationResult authorization = Identity.getAuthorizationClient(this)
+                    .getAuthorizationResultFromIntent(result);
+                finishGoogleAuthorization(authorization);
+            } catch (ApiException | RuntimeException error) {
+                pendingDrivePayload = null;
+                reportGoogleSync(false, "Google account authorization failed. Try again.", null, 0);
+            }
+            return;
+        }
         if (requestCode != ROUTING_KEY_IMPORT || resultCode != RESULT_OK || result == null || result.getData() == null) return;
         Uri document = result.getData();
         calendarExecutor.execute(() -> {
@@ -242,6 +455,10 @@ public final class MainActivity extends Activity {
     }
 
     private final class DashboardBridge {
+        @JavascriptInterface public void syncGoogleDrive(String payload) {
+            runOnUiThread(() -> authorizeGoogleSync(payload));
+        }
+
         @JavascriptInterface public boolean routingKeyConfigured() {
             return hasRoutingKey();
         }

@@ -1,44 +1,73 @@
-"""Build a signed Play bundle from a verified APK using official Android tools."""
+"""Build and sign a Play App Bundle with the checked-in Gradle wrapper."""
+
 import argparse
 import os
 from pathlib import Path
+import shutil
 import subprocess
-from tempfile import TemporaryDirectory
-from zipfile import ZipFile, ZIP_DEFLATED
+
+
+ROOT = Path(__file__).resolve().parent
+
+
+def run(command, env):
+    subprocess.run([str(value) for value in command], cwd=ROOT, env=env, check=True)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ['apk', 'tools', 'bundletool', 'jdk', 'keystore', 'output']:
-        parser.add_argument('--' + name, required=True, type=Path)
-    parser.add_argument('--alias', default='dayframe-dev')
+    parser.add_argument("--apk", required=True, type=Path, help="Verified matching public APK")
+    parser.add_argument("--tools", required=True, type=Path, help="Android SDK Build Tools folder")
+    parser.add_argument("--bundletool", required=True, type=Path, help="Google bundletool JAR")
+    parser.add_argument("--jdk", required=True, type=Path, help="JDK folder")
+    parser.add_argument("--keystore", required=True, type=Path, help="Existing Dayframe signing key")
+    parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--alias", default="dayframe-dev")
     args = parser.parse_args()
-    if not os.getenv('DAYFRAME_KEY_PASSWORD'):
-        parser.error('Set DAYFRAME_KEY_PASSWORD in the environment; never put it in Git.')
-    java = args.jdk / 'bin/java.exe'
-    signer = args.jdk / 'bin/jarsigner.exe'
-    def run(*cmd):
-        subprocess.run([str(x) for x in cmd], check=True)
-    with TemporaryDirectory(prefix='dayframe-bundle-') as folder:
-        work = Path(folder)
-        proto = work / 'proto.zip'
-        run(args.tools / 'aapt2.exe', 'convert', '--output-format', 'proto', '-o', proto, args.apk)
-        module = work / 'base.zip'
-        with ZipFile(proto) as source, ZipFile(module, 'w', ZIP_DEFLATED) as target:
-            for name in source.namelist():
-                if name == 'AndroidManifest.xml':
-                    target.writestr('manifest/AndroidManifest.xml', source.read(name))
-                elif name.endswith('.dex') and '/' not in name:
-                    target.writestr('dex/' + name, source.read(name))
-                elif name == 'resources.pb' or name.startswith(('assets/', 'res/')):
-                    target.writestr(name, source.read(name))
-        run(java, '-jar', args.bundletool, 'build-bundle', '--modules=' + str(module),
-            '--output=' + str(args.output.resolve()), '--overwrite')
-        run(java, '-jar', args.bundletool, 'validate', '--bundle=' + str(args.output.resolve()))
-        run(signer, '-keystore', args.keystore, '-storepass:env', 'DAYFRAME_KEY_PASSWORD',
-            args.output, args.alias)
-        run(signer, '-verify', args.output)
+
+    apk = args.apk.resolve()
+    tools = args.tools.resolve()
+    bundletool = args.bundletool.resolve()
+    jdk = args.jdk.resolve()
+    key = args.keystore.resolve()
+    if not apk.is_file():
+        parser.error(f"Verified APK is missing: {apk}")
+    if not key.is_file():
+        parser.error("The existing Dayframe signing key is required.")
+    if not os.getenv("DAYFRAME_KEY_PASSWORD"):
+        parser.error("Set DAYFRAME_KEY_PASSWORD in the environment; never put it in Git.")
+
+    java = jdk / "bin" / "java.exe"
+    jarsigner = jdk / "bin" / "jarsigner.exe"
+    if not java.is_file() or not jarsigner.is_file():
+        parser.error(f"JDK executables are missing from {jdk}")
+    for path in (tools / "aapt2.exe", bundletool):
+        if not path.is_file():
+            parser.error(f"Required Android tool is missing: {path}")
+
+    env = dict(os.environ)
+    sdk_root = tools.parent.parent
+    env["ANDROID_HOME"] = str(sdk_root)
+    env["ANDROID_SDK_ROOT"] = str(sdk_root)
+    env.setdefault("ANDROID_USER_HOME", str(ROOT.parent / ".android-user"))
+    env.setdefault("GRADLE_USER_HOME", str(ROOT.parent / ".gradle-user"))
+    env["JAVA_HOME"] = str(jdk)
+    env["PATH"] = str(jdk / "bin") + os.pathsep + env.get("PATH", "")
+    gradle = [ROOT / ("gradlew.bat" if os.name == "nt" else "gradlew"),
+              "--no-daemon", "--console=plain", "--no-problems-report", "bundleRelease"]
+    run(gradle, env)
+
+    unsigned = ROOT / "app" / "build" / "outputs" / "bundle" / "release" / "app-release.aab"
+    if not unsigned.is_file():
+        parser.error(f"Gradle did not produce the expected bundle: {unsigned}")
+    output = args.output.resolve()
+    output.parent.mkdir(parents=True, exist_ok=True)
+    run([jarsigner, "-keystore", key, "-storetype", "PKCS12", "-storepass:env",
+         "DAYFRAME_KEY_PASSWORD", "-keypass:env", "DAYFRAME_KEY_PASSWORD", "-signedjar",
+         output, unsigned, args.alias], env)
+    run([jarsigner, "-verify", output], env)
+    run([java, "-jar", bundletool, "validate", "--bundle=" + str(output)], env)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

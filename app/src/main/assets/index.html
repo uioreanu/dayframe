@@ -523,6 +523,13 @@ body[data-theme="ink"] .symbol,body[data-theme="ink"] .current-weather-icon{filt
         <label for="work-name">Work display name (optional)</label><input id="work-name" maxlength="60" autocomplete="off"></div>
       </div>
     </fieldset>
+    <fieldset id="google-drive-sync">
+      <legend>Google account sync</legend>
+      <p>Keep home, work and commute settings in a private Google Drive app-data file so authorized Dayframe installs can share them. Calendar data and your TomTom key are excluded.</p>
+      <label><input id="google-sync-enabled" type="checkbox"> Sync these settings with my Google account</label>
+      <button type="button" class="link-button" id="google-sync-now">Connect or sync now</button>
+      <p id="google-sync-status" role="status">Not connected.</p>
+    </fieldset>
     <details class="route-settings">
       <summary>Boarding stops and access times</summary>
       <div class="wide-inputs">

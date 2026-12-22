@@ -53,6 +53,7 @@ The APK targets API 36 and supports Android 6.0 (API 23) and later. The browser 
 - **Departures and traffic:** the browser demo uses simulated examples. Android can request live MVG journeys and TomTom routes when configured; results depend on provider availability.
 - **Calendar** access is optional and read-only. Event titles and agenda entries stay on the tablet. The optional self-hosted briefing can receive summary facts, including the next event’s time, when you configure a briefing endpoint. The app can summarize the display locally.
 - Dayframe stores display preferences and its weather cache on the device.
+- Optionally enable Google account sync in Settings to keep home/work locations and commute preferences in the app's private Google Drive data area across devices. Calendar contents and the TomTom key are excluded. See the [privacy policy](https://uioreanu.github.io/dayframe/privacy.html).
 
 ## Build from source
 

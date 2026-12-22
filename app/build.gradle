@@ -10,12 +10,16 @@ android {
         applicationId providers.gradleProperty('dayframeApplicationId').getOrElse('io.github.uioreanu.dayframe')
         minSdk 23
         targetSdk 36
-        versionCode 21
-        versionName '3.10.4'
+        versionCode providers.gradleProperty('dayframeVersionCode').map { it.toInteger() }.getOrElse(22)
+        versionName providers.gradleProperty('dayframeVersionName').getOrElse('3.10.5')
     }
 
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8
     }
+}
+
+dependencies {
+    implementation 'com.google.android.gms:play-services-auth:21.6.0'
 }
