@@ -5,10 +5,26 @@
   var byId = function (id) { return document.getElementById(id); };
   var minute = 60000;
   var defaultPlace = { name: "Munich", latitude: 48.10, longitude: 11.53 };
-  var settings = read("settings") || {
+  var storedSettings = read("settings");
+  var settings = storedSettings || {
     theme: "auto", place: defaultPlace, stop: { name: "München Hbf", id: "" },
     showTransit: true, showAgenda: true, awake: true, brightness: 25, demo: preview
   };
+  if (storedSettings) {
+    var migratedSettings = false;
+    [
+      [["u", 3, "Boarding"], "bikeABoarding"], [["s", 7, "Boarding"], "bikeBBoarding"],
+      [["u", 3, "Minutes"], "bikeAMinutes"], [["s", 7, "Minutes"], "bikeBMinutes"]
+    ].forEach(function (mapping) {
+      var oldKey = mapping[0].join("");
+      if (settings[oldKey] !== undefined) {
+        if (settings[mapping[1]] === undefined) settings[mapping[1]] = settings[oldKey];
+        delete settings[oldKey];
+        migratedSettings = true;
+      }
+    });
+    if (migratedSettings) write("settings", settings);
+  }
   var sources = {};
   var generation = 0;
   var resolvedStops = {};
